@@ -1,0 +1,10 @@
+{
+ "countries": 17,
+ "fallVsTarget": 0.72,
+ "fallVsCashLevel": 0.81,
+ "targetOnceLevelIsKnown": 0.18,
+ "austria": [
+  0.616,
+  0.49
+ ]
+}
