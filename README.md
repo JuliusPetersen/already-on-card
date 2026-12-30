@@ -30,14 +30,14 @@ There is no server and no tracking.
 
 The first idea was to aim the bonus at people who prefer cards, or have no clear preference, and still use cash. `pipeline/first_idea.py` shows why I dropped it. Across 17 countries the number of such payments in 2024 went along with a larger fall in cash by 2026 (correlation 0.72). But the plain cash share of 2024 did better (0.81), and once it is known the preference adds almost nothing (0.18). With only the people who clearly prefer cards both numbers are lower still (0.41 and 0.05). So the project looks at the rule of the bonus and not at the person.
 
-The first model let customers move payments that earned them nothing, which made the personal goal look better than it is. Now a customer only moves payments that bring more bonus.
+The first model let customers move payments that earned them nothing, which made the personal goal look better than it is. Now customers only move payments if they earn more bonus by doing so.
 
 ## Decisions
 
 - **One day is not a month.** Everything that makes two payments on the same day alike counts as a lasting habit. That makes customers look as different as the diaries allow. The page also shows the result if only half of that is habit, and the opposite case, in which all customers behave alike.
 - **The reaction is a slider, not a forecast.** The default is 20 of 100 customers among those who can still earn more. For the Austrian rule that means 3.3% more card payments. Next to it stand two field results. The trial in Mexico used goals above the own usual level, the pilot in the US asked for ten payments a month.
 - **Rules are compared at the same maximum payout per customer**, and first by what they cost before anyone reacts, because that part needs no guess. A goal that is harder to reach always looks better there, so the table also shows the new payments each rule brings under the same assumed reaction.
-- **The best row in the table is not my recommendation.** Starting at payment 11 costs least per new payment in the model (€0.46), because customers who react may move up to ten payments for 10 cents each. But before anyone changes, all of its money goes to customers with more than ten payments.
+- **The best row in the table is not my recommendation.** Starting at payment 11 costs least per new payment in the model (€0.46), because the model lets people make up to ten extra payments even if only the last ones earn 10 cents. Someone with two payments a month would need nine more for the first 10 cents. A personal goal asks the same person for two more and pays €1.
 - **One person's months differ by about 30%.** The diaries cannot show this, so it is an assumption. It only matters for the personal goal, and it makes that goal look worse, not better.
 - **Weak data gets a warning.** The page says so when fewer than 100 diary payments stand behind a choice, or when a country's diaries are far from its official card count.
 
