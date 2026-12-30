@@ -14,7 +14,7 @@ You write the bonus as a sentence, for example 10 cents for each card payment of
 - how large a test group has to be to see the effect
 - the same customers under three other rules
 
-For a rule that runs in Austria today the answer is 58 of 100 customers, if they use only this bank's card. The size of the survey alone allows 53 to 62. Other assumptions on the page move it from 44 to 91, so read it as a first estimate.
+For a rule that runs in Austria as of December 2026 the answer is 58 of 100 customers, if they use only this bank's card. The size of the survey alone allows 53 to 62. Other assumptions on the page move it from 44 to 91, so read it as a first estimate.
 
 Before anyone changes a habit, that rule costs the bank about €0.76 per customer a month. A goal 30% above each customer's own usual month, with the same maximum reward, costs about €0.21. The gap stays large under every assumption on the page. Whether the personal goal also moves as many payments is open.
 
@@ -35,8 +35,9 @@ The first model let customers move payments that earned them nothing, which made
 ## Decisions
 
 - **One day is not a month.** Everything that makes two payments on the same day alike counts as a lasting habit. That makes customers look as different as the diaries allow. The page also shows the result if only half of that is habit, and the opposite case, in which all customers behave alike.
-- **The reaction is a slider, not a forecast.** The default is 20 of 100 customers among those who can still earn more. For the Austrian rule that means 3.3% more card payments. Next to it stand two field results, from Mexico and from the US, so that nobody has to guess in empty space.
-- **Rules are compared at the same maximum payout per customer**, and first by what they cost before anyone reacts, because that part needs no guess.
+- **The reaction is a slider, not a forecast.** The default is 20 of 100 customers among those who can still earn more. For the Austrian rule that means 3.3% more card payments. Next to it stand two field results. The trial in Mexico used goals above the own usual level, the pilot in the US asked for ten payments a month.
+- **Rules are compared at the same maximum payout per customer**, and first by what they cost before anyone reacts, because that part needs no guess. A goal that is harder to reach always looks better there, so the table also shows the new payments each rule brings under the same assumed reaction.
+- **The best row in the table is not my recommendation.** Starting at payment 11 costs least per new payment in the model (€0.46), because customers who react may move up to ten payments for 10 cents each. But before anyone changes, all of its money goes to customers with more than ten payments.
 - **One person's months differ by about 30%.** The diaries cannot show this, so it is an assumption. It only matters for the personal goal, and it makes that goal look worse, not better.
 - **Weak data gets a warning.** The page says so when fewer than 100 diary payments stand behind a choice, or when a country's diaries are far from its official card count.
 

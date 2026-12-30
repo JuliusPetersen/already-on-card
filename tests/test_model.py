@@ -187,6 +187,39 @@ class Page(unittest.TestCase):
         full = js("Model.run(d, r, {react: 0.2, yours: 1})", d=country("AT"), r=rule())["full"]
         self.assertIn(f"<h1 id=\"headline\">{round(100 * full)} of 100 customers in Austria", self.html)
 
+    def test_sentences_match_the_tables(self):
+        """Runs app.js on a small stand-in for the page and compares what it writes with the model."""
+        files = {f"data/{n}.json": (PUBLIC / "data" / f"{n}.json").read_text() for n in ("index", "AT", "HR")}
+        code = (f"var files = {json.dumps(files)};\n" + (ROOT / "tests" / "page_stub.js").read_text() + (PUBLIC / "model.js").read_text()
+                + "".join(f"document.getElementById('{k}').value = '{v}';\n" for k, v in re.findall(r'<input id="(react|yours)"[^>]* value="(\d+)"', self.html))
+                + (PUBLIC / "app.js").read_text() + """
+var show = typeof console !== 'undefined' && console.log && typeof print === 'undefined' ? console.log : print, out = [];
+function wait(n) { return n ? Promise.resolve().then(function () { return wait(n - 1); }) : Promise.resolve(); }
+function take(name) { settle(); out.push({ name: name, headline: seen("headline"), rules: seen("rules"), says: seen("compare-says"), assumed: seen("assumptions") }); }
+wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(50); })
+  .then(function () { take("croatia"); buttons[2].onclick(); return wait(50); })
+  .then(function () { take("personal"); location.hash = "#country=HR&type=reach&amount=5&goal=8&size=0&place=5"; listeners.hashchange(); return wait(50); })
+  .then(function () { take("link"); out[3].place = document.getElementById("place").value; show(JSON.stringify(out)); });""")
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
+            f.write(code)
+        run = subprocess.run([shutil.which("node") or JSC, f.name], capture_output=True, text=True, timeout=100)
+        Path(f.name).unlink()
+        self.assertEqual(run.returncode, 0, run.stdout[-500:] + run.stderr[-500:])
+        views = {v["name"]: v for v in json.loads(run.stdout)}
+        self.assertEqual(views.pop("link")["place"], "all")  # the form does not offer the sixth group, "other"
+        self.assertEqual(len(re.findall(r'<option value="[0-4]"', self.html.split('id="place"')[1].split("</select>")[0])), 5)
+        self.assertEqual(set(views), {"austria", "croatia", "personal"})
+        for name, v in views.items():
+            current, personal = v["rules"][0], [r for r in v["rules"] if "above" in r[0]][-1]
+            self.assertTrue(v["headline"].startswith(current[1]), v["headline"])
+            self.assertEqual(v["assumed"][0][1], current[1])
+            quoted = re.search(r"Habits alone cost €([\d.]+) .* and €([\d.]+) under a personal goal", v["says"])
+            if name == "personal":
+                self.assertIsNone(quoted, "a personal goal is not compared with itself")
+            else:
+                self.assertEqual(["€" + x for x in quoted.groups()], [current[2], personal[2]])
+        self.assertEqual(views["austria"]["rules"][0][1:], ["58", "€0.76", "48", "€1.68"])
+
     def test_numbers_in_the_letter_and_readme(self):
         """Bonus before anyone changes, and which part of it goes to people with 1 to 2 and with more than 10 payments."""
         o = js("[Model.run(d, a, g), Model.run(d, b, g)].map(function (x) { var few = 0, many = 0; x.bins.forEach(function (c, i) {"

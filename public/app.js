@@ -5,9 +5,9 @@
   var MAX_GOAL = 40;
   var EXAMPLES = {
     austria: { country: "AT", type: "each", amount: 0.1, from: 1, to: 10, size: 2, place: "all",
-      note: "A bank in Vienna and Lower Austria pays this in loyalty points today. The real rule counts only its own debit card, includes online payments and needs a sign-up. It may also serve other aims." },
+      note: "A bank in Vienna and Lower Austria pays this in loyalty points, as of December 2026. The real rule counts only its own debit card, includes online payments and needs a sign-up. It may also serve other aims." },
     croatia: { country: "HR", type: "reach", amount: 10, goal: 10, size: 0, place: "all",
-      note: "A Croatian bank pays this to new clients for up to five months, so it is mainly there to win clients. It also counts other outgoing payments, which the diaries leave out." },
+      note: "A Croatian bank ran this for new clients from August to December 2026, so it was mainly there to win clients. It also counted other outgoing payments, which the diaries leave out." },
     personal: { type: "own", amount: 1, plus: 30, size: 2, place: "all",
       note: "The goal is 30% above the average of the customer\u2019s own last three months, and at least four payments. A bank in Mexico tested goals like this." }
   };
@@ -192,7 +192,7 @@
     $("habits").textContent = "Before anyone changes a habit, this bonus costs the bank " + euro(r.habits) + " per customer a month.";
     $("react-out").textContent = s.react + " of 100";
     $("yours-out").textContent = s.yours + " of 100";
-    $("react-help").textContent = "Among those who can still earn more. This setting means " + (lift < 10 ? lift.toFixed(1) : whole(lift)) + "% more payments on your card. A field trial in Mexico measured 0 to 5%, a pilot at a US bank 19 to 20%.";
+    $("react-help").textContent = "Among those who can still earn more. This setting means " + (lift < 10 ? lift.toFixed(1) : whole(lift)) + "% more payments on your card. A field trial in Mexico with goals above each customer\u2019s own usual level measured 0 to 5%. A pilot at a US bank that asked for ten payments a month measured 19 to 20%.";
     $("says").textContent = "With this reaction, \u20ac" + old + " of every \u20ac100 paid out goes to " + (each ? "payments that were on the card anyway." : "customers who would have earned the bonus anyway.");
     var bar = $("bar"), labels = $("bar-labels");
     bar.textContent = labels.textContent = "";
@@ -220,17 +220,17 @@
     ].map(function (o) { return Object.assign({}, s, o); }).filter(function (o) { return describe(o) !== describe(s); });
     var list = [{ s: s, r: r }].concat(others.map(function (o) { return { s: o, r: simulate(o) }; }));
     $("rules").replaceChildren.apply($("rules"), list.map(function (o, i) {
-      return row([describe(o.s), hundred(o.r.full), euro(o.r.habits), o.r.extra > 0 ? euro(o.r.costPerExtra) : "no new payments"], i ? "" : "current");
+      return row([describe(o.s), hundred(o.r.full), euro(o.r.habits), whole(100 * o.r.extra), o.r.extra > 0 ? euro(o.r.costPerExtra) : "no new payments"], i ? "" : "current");
     }));
-    var own = list[list.length - 1], cost = function (x) { return x.habits; }, says = "";
-    if (own.s !== s) {
+    var own = list.filter(function (o) { return o.s.type === "own"; }).pop(), cost = function (x) { return x.habits; }, says = "";
+    if (s.type !== "own") {
       var here = span(assumed, cost), there = span([["", own.r]].concat(variants(own.s)), cost);
       says = "Habits alone cost " + euro(r.habits) + " per customer under this bonus and " + euro(own.r.habits) + " under a personal goal. With the other assumptions above it is "
         + euro(here[0]) + " to " + euro(here[1]) + " against " + euro(there[0]) + " to " + euro(there[1]) + ". ";
     }
-    $("compare-says").textContent = "All rules pay a customer " + short(most) + " a month at most. The first two columns need no guess about reactions. "
+    $("compare-says").textContent = "All numbers are for one month, and every rule pays a customer " + short(most) + " at most. The first two columns need no guess about reactions. They always look better for a goal that is harder to reach, so read them together with the new payments. "
       + says
-      + "The last column assumes that the same share of customers changes under every rule, and only a test can show whether they do.";
+      + "The last two columns assume that the same share of customers changes under every rule, and only a test can show whether they do.";
   }
 
   function simulate(s, options) { return Model.run(data[s.country], toRule(s), { react: s.react / 100, yours: s.yours / 100 }, options); }

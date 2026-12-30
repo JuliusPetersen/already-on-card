@@ -132,6 +132,8 @@ summary { cursor: pointer; font-weight: 500; padding: 10px 0; }
   .sentence select, .where select { max-width: calc(100vw - 72px); }
   .sliders, .pair { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   th, td { padding-left: 10px; }
+  .compare table { font-size: .87rem; }
+  .compare th:not(:first-child), .compare td { padding-left: 7px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 @media print { .presets, #copy, .skip { display: none; } }
