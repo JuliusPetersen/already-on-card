@@ -13,6 +13,7 @@ from scipy.optimize import minimize
 from scipy.special import betaln, gammaln
 
 import diary
+import first_idea
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "public" / "data"
@@ -106,11 +107,10 @@ def r4(x):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    people, pay = diary.load(2024)
-    before_people, before_pay = diary.load(2022)
+    people, pay = diary.load()
     official = pd.read_csv(ROOT / ".cache" / "ecb_card_payments_per_person.csv")
     official = official.pivot_table(index="REF_AREA", columns="TIME_PERIOD", values="OBS_VALUE")
-    everyone = pd.concat([diary._read(2024)[["COUNTRY", "Gross_weight", "QQ1A_2"]]])
+    everyone = diary._read()[["COUNTRY", "Gross_weight", "QQ1A_2"]]
     index = {"places": diary.PLACE_ORDER, "sizes": [0, 5, 10, 20, 50], "countries": {}}
     checks = []
     for code, name in sorted(NAMES.items(), key=lambda kv: kv[1]):
@@ -139,8 +139,9 @@ def main():
     index["check"] = {"rows": checks, "countries": len(used),
                       "correlation": round(float(used.diary.corr(used.official)), 2),
                       "medianRatio": round(float((used.diary / used.official).median()), 2)}
-    b, a = before_pay[before_pay.country == "AT"], before_people[before_people.country == "AT"]
-    index["austria"]["cardPerHolder2022"] = round(float((b.w * b.by_card).sum() / a.w.sum() * 30), 1)
+    # share of shop payments made in cash, 2024 and 2026, for the "since 2024" line on the page
+    index["cashShare"] = {code: [round(float(r.y2024), 3), round(float(r.y2026), 3)]
+                          for code, r in first_idea.cash_share().iterrows() if code in NAMES}
     (OUT / "index.json").write_text(json.dumps(index, separators=(",", ":"), ensure_ascii=False))
     print(json.dumps(index["check"], ensure_ascii=False)); print(index["austria"])
 

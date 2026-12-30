@@ -8,7 +8,8 @@ var Model = (function () {
   var DAYS = 30;
   var INTERCHANGE = 0.002; // EU cap for consumer debit cards
   var GOAL_FLOOR = 4; // smallest monthly goal for the own-month rule, as in the Mexican trial
-  var WITHIN_REACH = 10; // our assumption: nobody chases a goal more than 10 payments away
+  var WITHIN_REACH = 10; // assumption: nobody moves more than 10 payments in a month for a bonus
+  var SWING = 0.3; // assumption: one person's months differ by about 30%, beyond pure chance
   var Z = 1.959964 + 0.841621; // 5% two-sided, 80% power
 
   function random(seed) {
@@ -70,13 +71,14 @@ var Model = (function () {
   }
 
   /* Draw customers whose average share of card payments is exactly `share`. */
-  function customers(data, share, n, seed, alike) {
+  function customers(data, share, n, seed, alike, lasting) {
     var rnd = random(seed), pace = new Float64Array(n), odds = new Float64Array(n), i;
     var all = { places: data.card.map(function () { return true; }), minSize: 0 };
     var usual = volume(data, all), base = usual.card / (usual.card + usual.cash);
+    var s = data.s / lasting, c = (1 + data.c) / lasting - 1; // the variance between people shrinks to `lasting`
     for (i = 0; i < n; i++) {
-      pace[i] = alike ? 1 : gamma(data.s, rnd) / data.s;
-      var a = gamma(base * data.c, rnd), b = gamma((1 - base) * data.c, rnd);
+      pace[i] = alike ? 1 : gamma(s, rnd) / s;
+      var a = gamma(base * c, rnd), b = gamma((1 - base) * c, rnd);
       odds[i] = alike ? 0 : Math.log(Math.max(a, 1e-12)) - Math.log(Math.max(b, 1e-12));
     }
     var lo = -20, hi = 20, habit = new Float64Array(n);
@@ -93,48 +95,64 @@ var Model = (function () {
     return count >= goal ? rule.amount : 0;
   }
 
+  /* Payments a customer has to move to earn all they can. 0 means there is no reason to change. */
+  function needed(rule, mine, other, goal) {
+    var gap = (rule.type === "each" ? rule.to : goal) - mine;
+    if (gap <= 0) return 0;
+    if (rule.type !== "each") return gap <= Math.min(other, WITHIN_REACH) ? gap : 0;
+    var move = Math.min(gap, other, WITHIN_REACH);
+    return mine + move >= rule.from ? move : 0;
+  }
+
   /* rule: {type: "each"|"reach"|"own", amount, from, to, goal, plus, minSize, places}
-     guess: {moves: share of the other payments that move, yours: share of card payments on your card} */
+     guess: {react: share of customers who do what the bonus asks, among those who can still earn more,
+             yours: share of card payments made with your card}
+     options: {n, seed, swing, alike: everybody has the same habits, less: share of cash payments that became card payments,
+               lasting: share of the measured differences between people that is habit and not just that one diary day} */
   function run(data, rule, guess, options) {
     options = options || {};
-    var n = options.n || 20000, v = volume(data, rule), share = v.card / (v.card + v.cash);
-    if (!(v.card + v.cash > 0)) return null;
-    var who = customers(data, share, n, options.seed || 7, options.alike);
-    var rnd = random((options.seed || 7) + 1);
+    var n = options.n || 20000, v = volume(data, rule), all = v.card + v.cash;
+    if (!(all > 0)) return null;
+    var share = (v.card + v.cash * (options.less || 0)) / all;
+    var who = customers(data, share, n, options.seed || 7, options.alike, options.lasting || 1);
+    var swing = options.swing === undefined ? SWING : options.swing;
+    var rnd = random((options.seed || 7) + 1), swings = random((options.seed || 7) + 2);
     var full = 0, before = 0, after = 0, extra = 0, sum = 0, squares = 0, bins = [];
     for (var i = 0; i < n; i++) {
-      var month = DAYS * (v.card + v.cash) * who.pace[i];
+      var month = DAYS * all * who.pace[i];
       var onCard = poisson(month * who.habit[i], rnd()), other = poisson(month * (1 - who.habit[i]), rnd());
-      var uMine = rnd(), uUsual = rnd(), uMove = rnd();
+      var uMine = rnd(), uUsual = rnd(), uReact = rnd();
       var mine = binomial(onCard, guess.yours, uMine);
       other += onCard - mine;
       var goal = rule.goal;
       if (rule.type === "own") {
-        var usual = poisson(3 * month * who.habit[i] * guess.yours, uUsual) / 3; // average of the last three months
-        goal = Math.max(GOAL_FLOOR, Math.ceil(usual * (1 + rule.plus)));
+        // this month is as drawn, so the usual month is this one without its swing; average of three months
+        var usual = month / (swing ? Math.max(0.2, gamma(1 / (swing * swing), swings) * swing * swing) : 1);
+        usual = poisson(3 * usual * who.habit[i] * guess.yours, uUsual) / 3;
+        goal = Math.max(GOAL_FLOOR, Math.ceil(usual * (1 + rule.plus) - 1e-9));
       }
-      var done = rule.type === "each" ? mine >= rule.to : mine >= goal;
-      var tries = !done && ((rule.type === "each" ? rule.from : goal) - mine <= WITHIN_REACH);
-      var moved = tries ? binomial(other, guess.moves, uMove) : 0;
+      var done = mine >= (rule.type === "each" ? rule.to : goal);
+      var moved = uReact < guess.react ? needed(rule, mine, other, goal) : 0;
       before += payout(rule, mine, goal);
       after += payout(rule, mine + moved, goal);
       extra += moved;
       sum += mine + moved; squares += (mine + moved) * (mine + moved);
       if (done) full++;
-      var bin = bins[mine] || (bins[mine] = { full: 0, room: 0 });
+      var bin = bins[mine] || (bins[mine] = { full: 0, room: 0, paid: 0 });
       if (done) bin.full++; else bin.room++;
+      bin.paid += payout(rule, mine, goal);
     }
     var mean = sum / n, variance = squares / n - mean * mean, x = extra / n, paid = after / n;
     var earned = INTERCHANGE * v.ticket;
     return {
-      full: full / n, paid: paid, anyway: paid > 0 ? before / after : NaN, extra: x,
+      full: full / n, habits: before / n, paid: paid, anyway: paid > 0 ? before / after : NaN, extra: x,
       cardBefore: mean - x, lift: x / (mean - x), costPerExtra: paid / x, earned: earned,
       months: paid / x / earned, perGroup: x > 0 ? Math.ceil(2 * Z * Z * variance / (x * x)) : Infinity,
       bins: bins, n: n, volume: v
     };
   }
 
-  /* 90% range from the bootstrap copies of the diaries. */
+  /* 90% range from the redrawn copies of the diaries. It holds survey chance only, not the assumptions. */
   function range(data, rule, guess, pick, options) {
     var values = data.copies.map(function (copy, i) {
       copy.cashEuro = data.cashEuro;
@@ -145,5 +163,5 @@ var Model = (function () {
     return [values[Math.floor(0.05 * (values.length - 1))], values[Math.ceil(0.95 * (values.length - 1))]];
   }
 
-  return { run: run, range: range, volume: volume, poisson: poisson, binomial: binomial, random: random, gamma: gamma, INTERCHANGE: INTERCHANGE, WITHIN_REACH: WITHIN_REACH };
+  return { run: run, range: range, volume: volume, poisson: poisson, binomial: binomial, random: random, gamma: gamma, INTERCHANGE: INTERCHANGE, SWING: SWING };
 })();

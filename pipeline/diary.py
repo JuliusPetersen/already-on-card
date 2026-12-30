@@ -1,4 +1,4 @@
-"""Read the ECB payment diaries (SPACE 2022 and 2024) into two tables.
+"""Read the ECB payment diaries (SPACE 2024) into two tables.
 
 people    one row per respondent who has a payment card
 payments  one row per in-store payment that was made by card or phone, or made in
@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 CACHE = Path(__file__).resolve().parent.parent / ".cache"
-FILES = {2024: "SPACE Public Use File.csv", 2022: "SPACE_wide_2022.csv"}
+FILE = "SPACE Public Use File.csv"
 
 CASH = {1}
 CARD = {2, 3, 8, 10}  # card, phone or watch, and the two later-coded card answers
@@ -23,17 +23,17 @@ SIZE_EDGES = [0, 5, 10, 20, 50, np.inf]  # euros; a payment of exactly 10 counts
 SLOTS = range(1, 9)
 
 
-def _read(year):
-    with zipfile.ZipFile(CACHE / f"space{year}.zip") as z:
-        name = next(n for n in z.namelist() if n.endswith(FILES[year]) and "__MACOSX" not in n)
+def _read():
+    with zipfile.ZipFile(CACHE / "space2024.zip") as z:
+        name = next(n for n in z.namelist() if n.endswith(FILE) and "__MACOSX" not in n)
         raw = z.read(name)
     head = raw[:4000].decode("latin-1").splitlines()[0]
     sep = ";" if head.count(";") > head.count(",") else ","
     return pd.read_csv(io.BytesIO(raw), sep=sep, low_memory=False, encoding="latin-1")
 
 
-def load(year):
-    d = _read(year)
+def load():
+    d = _read()
     num = lambda c: pd.to_numeric(d[c], errors="coerce")
     people = pd.DataFrame({"country": d["COUNTRY"], "w": num("Gross_weight"), "card": num("QQ1A_2") == 1})
     parts = []

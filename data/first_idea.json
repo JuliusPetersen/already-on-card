@@ -3,6 +3,10 @@
  "fallVsTarget": 0.72,
  "fallVsCashLevel": 0.81,
  "targetOnceLevelIsKnown": 0.18,
+ "strict": [
+  0.41,
+  0.05
+ ],
  "austria": [
   0.616,
   0.49

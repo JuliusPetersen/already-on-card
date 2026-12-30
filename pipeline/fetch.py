@@ -5,7 +5,6 @@ from urllib.request import Request, urlopen
 CACHE = Path(__file__).resolve().parent.parent / ".cache"
 SOURCES = {
     "space2024.zip": "https://www.ecb.europa.eu/stats/ecb_surveys/space/shared/pdf/2024_SPACE_microdata.en.zip",
-    "space2022.zip": "https://www.ecb.europa.eu/stats/ecb_surveys/space/shared/pdf/2022_SPACE_microdata.zip",
     "space2026_charts.xlsx": "https://www.ecb.europa.eu/stats/ecb_surveys/space/shared/pdf/ecb.space2026_charts.en.xlsx",
     "ecb_card_payments_per_person.csv": "https://data-api.ecb.europa.eu/service/data/PAY/"
     "H..W0.CP0.1._Z.N.PN_R_POP?startPeriod=2022-S1&format=csvdata",

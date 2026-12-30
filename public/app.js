@@ -5,20 +5,20 @@
   var MAX_GOAL = 40;
   var EXAMPLES = {
     austria: { country: "AT", type: "each", amount: 0.1, from: 1, to: 10, size: 2, place: "all",
-      note: "A bank in and around Vienna pays this in loyalty points today. It may also serve other aims, such as keeping people in the loyalty club." },
+      note: "A bank in Vienna and Lower Austria pays this in loyalty points today. The real rule counts only its own debit card, includes online payments and needs a sign-up. It may also serve other aims." },
     croatia: { country: "HR", type: "reach", amount: 10, goal: 10, size: 0, place: "all",
-      note: "A Croatian bank pays this to new clients for up to five months. It also counts other outgoing payments, which the diaries leave out." },
+      note: "A Croatian bank pays this to new clients for up to five months, so it is mainly there to win clients. It also counts other outgoing payments, which the diaries leave out." },
     personal: { type: "own", amount: 1, plus: 30, size: 2, place: "all",
       note: "The goal is 30% above the average of the customer\u2019s own last three months, and at least four payments. A bank in Mexico tested goals like this." }
   };
   var SEGMENTS = [["none", 0, 0], ["1 to 2", 1, 2], ["3 to 10", 3, 10], ["11 to 20", 11, 20], ["more than 20", 21, Infinity]];
-  var index, data = {}, state = null, rangeTimer = 0;
+  var index, data = {}, state = null, rangeTimer = 0, speechTimer = 0, request = 0, heldScale = 0, shown = null;
 
   var whole = function (x) { return Math.round(x).toLocaleString("en-GB"); };
   var hundred = function (x) { return x > 0 && x < 0.005 ? "fewer than 1" : x < 1 && x > 0.995 ? "more than 99" : whole(100 * x); };
   var euro = function (x) { return "\u20ac" + x.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var short = function (x) { x = Math.round(x * 100) / 100; return Number.isInteger(x) ? "\u20ac" + x : euro(x); };
-  var limit = function (v, lo, hi, other) { v = Number(v); return isFinite(v) && v !== 0 ? Math.min(hi, Math.max(lo, v)) : other; };
+  var limit = function (v, lo, hi, other) { var x = Number(v); return v === "" || v === null || v === undefined || !isFinite(x) ? other : Math.min(hi, Math.max(lo, x)); };
 
   function el(tag, attributes, parent, text) {
     var e = document.createElementNS(SVG, tag);
@@ -50,7 +50,7 @@
       from: from, to: Math.max(from, Math.round(limit($("to").value, 1, MAX_GOAL, 10))),
       goal: Math.round(limit($("goal").value, 1, MAX_GOAL, 10)), plus: limit($("plus").value, 5, 200, 30),
       size: Number($("size").value), place: $("place").value,
-      moves: Number($("moves").value), yours: Number($("yours").value)
+      react: Number($("react").value), yours: Number($("yours").value)
     };
   }
 
@@ -58,7 +58,7 @@
     if (s.country) $("country").value = s.country;
     if (s.type) document.querySelector("input[name=type][value=" + s.type + "]").checked = true;
     if (s.amount) $(s.type + "-amount").value = s.type === "each" ? Number(s.amount).toFixed(2) : s.amount;
-    ["from", "to", "goal", "plus", "size", "place", "moves", "yours"].forEach(function (k) { if (s[k] !== undefined) $(k).value = s[k]; });
+    ["from", "to", "goal", "plus", "size", "place", "react", "yours"].forEach(function (k) { if (s[k] !== undefined) $(k).value = s[k]; });
   }
 
   function toRule(s) {
@@ -66,7 +66,7 @@
       places: index.places.map(function (_, i) { return s.place === "all" || Number(s.place) === i; }) };
   }
 
-  var KEYS = ["country", "type", "amount", "from", "to", "goal", "plus", "size", "place", "moves", "yours"];
+  var KEYS = ["country", "type", "amount", "from", "to", "goal", "plus", "size", "place", "react", "yours"];
   function link(s) { return KEYS.map(function (k) { return k + "=" + s[k]; }).join("&"); }
   function fromLink() {
     var q = new URLSearchParams(location.hash.slice(1)), s = {};
@@ -75,6 +75,8 @@
     if (!/^(all|[0-4])$/.test(s.place)) s.place = "all";
     if (!/^[0-4]$/.test(s.size)) s.size = 0;
     s.amount = limit(s.amount, 0.01, 200, 1);
+    s.react = limit(s.react, 1, 60, 20);
+    s.yours = limit(s.yours, 20, 100, 100);
     return s;
   }
 
@@ -89,7 +91,7 @@
   /* drawing */
   function drawField(r, s) {
     var box = $("chart"), goal = goalOf(s), width = Math.max(300, box.clientWidth);
-    var last = Math.max(width < 600 ? 30 : 40, goal ? goal + 5 : 0), step = width / (last + 1);
+    var last = heldScale || Math.max(width < 600 ? 30 : 40, goal ? goal + 5 : 0), step = width / (last + 1);
     var columns = [], i;
     for (i = 0; i <= last; i++) columns.push({ full: 0, room: 0 });
     r.bins.forEach(function (b, k) { var c = columns[Math.min(k, last)]; c.full += b.full; c.room += b.room; });
@@ -124,32 +126,34 @@
     });
     el("line", { "class": "base", x1: 0, x2: width, y1: floor, y2: floor }, svg);
     for (i = 0; i <= last; i += 5) el("text", { x: (i + 0.5) * step, y: floor + 17, "text-anchor": "middle" }, svg, i === last ? i + "+" : i);
-    el("text", { x: 0, y: floor + 37 }, svg, "Card payments that count, in one month without the bonus");
-    if (goal) drawGoal(svg, s, goal, step, floor, width, hadFocus);
+    el("text", { x: 0, y: floor + 37 }, svg, "Payments that count, in a month without the bonus");
+    if (goal) drawGoal(svg, s, goal, step, floor, width, hadFocus, last);
     $("caption").textContent = people + " simulated customers, drawn from the diaries of " + whole(index.countries[s.country].people) + " cardholders in " + index.countries[s.country].name + "."
       + (goal ? " Drag the line to move the goal." : " Each customer has a personal goal, so there is no single line.");
   }
 
-  function drawGoal(svg, s, goal, step, floor, width, focus) {
+  function drawGoal(svg, s, goal, step, floor, width, focus, last) {
+    var lowest = s.type === "each" ? s.from : 1;
     var x = goal * step, label = "payment " + goal, w = 92, left = Math.min(Math.max(0, x - w / 2), width - w);
-    var g = el("g", { "class": "goal", tabindex: 0, role: "slider", "aria-label": "Payment that completes the bonus", "aria-valuemin": 1, "aria-valuemax": MAX_GOAL, "aria-valuenow": goal, "aria-valuetext": label }, svg);
+    var g = el("g", { "class": "goal", tabindex: 0, role: "slider", "aria-label": "Payment that completes the bonus", "aria-valuemin": lowest, "aria-valuemax": MAX_GOAL, "aria-valuenow": goal, "aria-valuetext": label }, svg);
     el("line", { x1: x, x2: x, y1: 30, y2: floor }, g);
     el("rect", { x: left, y: 2, width: w, height: 30, rx: 5 }, g);
     el("text", { x: left + w / 2, y: 22, "text-anchor": "middle" }, g, label);
     var set = function (v) {
-      v = Math.min(MAX_GOAL, Math.max(s.type === "each" ? state.from : 1, v));
+      v = Math.min(MAX_GOAL, Math.max(lowest, v));
       var input = $(s.type === "each" ? "to" : "goal");
       if (Number(input.value) !== v) { input.value = v; changed(); }
     };
     g.addEventListener("keydown", function (e) {
-      var by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5 }[e.key];
+      var by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5, Home: -MAX_GOAL, End: MAX_GOAL }[e.key];
       if (by) { e.preventDefault(); set(goal + by); }
     });
     g.addEventListener("pointerdown", function (e) {
       e.preventDefault();
       var start = e.clientX, scale = width / svg.getBoundingClientRect().width;
-      var move = function (m) { set(Math.round(goal + (m.clientX - start) * scale / step)); };
-      var stop = function () { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", stop); window.removeEventListener("pointercancel", stop); };
+      heldScale = last; // the axis stays put while the finger is down
+      var move = function (m) { set(Math.min(last, Math.round(goal + (m.clientX - start) * scale / step))); };
+      var stop = function () { heldScale = 0; if (shown) drawField(shown, state); window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", stop); window.removeEventListener("pointercancel", stop); };
       window.addEventListener("pointermove", move); window.addEventListener("pointerup", stop); window.addEventListener("pointercancel", stop);
     });
     if (focus) g.focus({ preventScroll: true });
@@ -157,36 +161,57 @@
 
   function drawSegments(r) {
     $("segments").replaceChildren.apply($("segments"), SEGMENTS.map(function (g) {
-      var all = 0, full = 0;
-      r.bins.forEach(function (b, k) { if (k >= g[1] && k <= g[2]) { all += b.full + b.room; full += b.full; } });
-      return row([g[0], hundred(all / r.n), all && full ? hundred(full / all) + " of 100" : "nobody"]);
+      var people = 0, paid = 0;
+      r.bins.forEach(function (b, k) { if (k >= g[1] && k <= g[2]) { people += b.full + b.room; paid += b.paid; } });
+      return row([g[0], hundred(people / r.n), r.habits > 0 ? "\u20ac" + (paid ? hundred(paid / r.n / r.habits) : "0") : "nothing yet"]);
     }));
   }
 
-  function drawMoney(r, s) {
-    var lift = 100 * r.lift, old = Math.round(100 * r.anyway);
-    $("moves-out").textContent = s.moves + " of 100";
-    $("yours-out").textContent = s.yours + " of 100";
-    $("moves-help").textContent = "That makes " + (lift < 10 ? lift.toFixed(1) : whole(lift)) + "% more card payments. A field trial in Mexico measured 0 to 5%, a pilot at a US bank 19 to 20%.";
-    $("says").textContent = "Of every \u20ac100 paid out, \u20ac" + old + " goes to payments that were on the card anyway.";
-    var bar = $("bar");
-    bar.textContent = "";
-    bar.setAttribute("aria-label", "\u20ac" + old + " for payments already on the card, \u20ac" + (100 - old) + " for new card payments");
-    [["old", old], ["new", 100 - old]].forEach(function (p) { var d = document.createElement("div"); d.className = p[0]; d.style.flex = p[1] + " 1 0"; bar.appendChild(d); });
-    var labels = bar.nextElementSibling;
-    if (!labels.classList.contains("bar-labels")) { labels = document.createElement("p"); labels.className = "bar-labels"; bar.after(labels); }
-    labels.textContent = "";
-    [["old", "\u20ac" + old + " already on card"], ["new", "\u20ac" + (100 - old) + " new"]].forEach(function (p) {
-      var t = document.createElement("span"), key = document.createElement("i"); key.className = p[0]; t.append(key, p[1]); labels.appendChild(t);
-    });
-    $("cost").textContent = euro(r.costPerExtra);
-    $("earned-label").textContent = "What the bank earns on it, 0.2% of an average \u20ac" + whole(r.volume.ticket);
-    $("earned").textContent = euro(r.earned);
-    $("months").textContent = r.months < 1 ? "less than 1" : r.months > 120 ? "more than 120" : whole(r.months);
-    $("group").textContent = Number(r.perGroup.toPrecision(2)).toLocaleString("en-GB");
+  /* The same bonus under other assumptions, as [what is different, result]. */
+  function variants(s) {
+    var fall = index.cashShare[s.country], list = [];
+    if (fall && fall[1] < fall[0]) list.push(["cash use has fallen since 2024 as in the ECB\u2019s 2026 survey", simulate(s, { less: 1 - fall[1] / fall[0] })]);
+    if (s.yours > 70) list.push(["only 70 of 100 card payments are made with your bank\u2019s card", simulate(Object.assign({}, s, { yours: 70 }))]);
+    if (s.type === "own") list.push(["a customer\u2019s months hardly differ", simulate(s, { swing: 0 })]);
+    list.push(["only half of the differences between customers are lasting habits", simulate(s, { lasting: 0.5 })]);
+    list.push(["all customers have the same habits", simulate(s, { alike: true })]);
+    return list;
   }
 
-  function drawRules(r, s) {
+  function span(list, pick) {
+    var x = list.map(function (v) { return pick(v[1]); });
+    return [Math.min.apply(null, x), Math.max.apply(null, x)];
+  }
+
+  function drawAssumptions(list) {
+    $("assumptions").replaceChildren.apply($("assumptions"), list.map(function (x) { return row([x[0], x[1].full ? hundred(x[1].full) : "none"]); }));
+  }
+
+  function drawMoney(r, s) {
+    var lift = 100 * r.lift, old = Math.round(100 * r.anyway), each = s.type === "each";
+    $("habits").textContent = "Before anyone changes a habit, this bonus costs the bank " + euro(r.habits) + " per customer a month.";
+    $("react-out").textContent = s.react + " of 100";
+    $("yours-out").textContent = s.yours + " of 100";
+    $("react-help").textContent = "Among those who can still earn more. This setting means " + (lift < 10 ? lift.toFixed(1) : whole(lift)) + "% more payments on your card. A field trial in Mexico measured 0 to 5%, a pilot at a US bank 19 to 20%.";
+    $("says").textContent = "With this reaction, \u20ac" + old + " of every \u20ac100 paid out goes to " + (each ? "payments that were on the card anyway." : "customers who would have earned the bonus anyway.");
+    var bar = $("bar"), labels = $("bar-labels");
+    bar.textContent = labels.textContent = "";
+    bar.setAttribute("aria-label", "\u20ac" + old + (each ? " for payments already on card, \u20ac" : " to customers who earn it anyway, \u20ac") + (100 - old) + (each ? " for new payments" : " to customers who changed"));
+    [["old", old, each ? " already on card" : " earned anyway"], ["new", 100 - old, each ? " for new payments" : " to those who changed"]].forEach(function (p) {
+      var part = document.createElement("div"), label = document.createElement("span"), key = document.createElement("i");
+      part.className = key.className = p[0];
+      part.style.flex = p[1] + " 1 0";
+      label.append(key, "\u20ac" + p[1] + p[2]);
+      bar.appendChild(part); labels.appendChild(label);
+    });
+    $("cost").textContent = r.extra > 0 ? euro(r.costPerExtra) : "no new payments";
+    $("earned-label").textContent = "Interchange the bank earns on it, 0.2% of an average \u20ac" + whole(r.volume.ticket);
+    $("earned").textContent = euro(r.earned);
+    $("months").textContent = !(r.extra > 0) ? "never" : r.months < 1 ? "less than 1" : r.months > 120 ? "more than 120" : whole(r.months);
+    $("group").textContent = r.perGroup > 5e6 ? "more than 5 million" : Number(r.perGroup.toPrecision(2)).toLocaleString("en-GB");
+  }
+
+  function drawRules(r, s, assumed) {
     var most = s.type === "each" ? s.amount * (s.to - s.from + 1) : s.amount; // every rule can pay a customer the same at most
     var others = [
       { type: "reach", amount: most, goal: 10 },
@@ -195,31 +220,20 @@
     ].map(function (o) { return Object.assign({}, s, o); }).filter(function (o) { return describe(o) !== describe(s); });
     var list = [{ s: s, r: r }].concat(others.map(function (o) { return { s: o, r: simulate(o) }; }));
     $("rules").replaceChildren.apply($("rules"), list.map(function (o, i) {
-      return row([describe(o.s), hundred(o.r.full), "\u20ac" + Math.round(100 * o.r.anyway), euro(o.r.costPerExtra)], i ? "" : "current");
+      return row([describe(o.s), hundred(o.r.full), euro(o.r.habits), o.r.extra > 0 ? euro(o.r.costPerExtra) : "no new payments"], i ? "" : "current");
     }));
-    var own = list[list.length - 1], text = "";
-    if (s.type !== "own") {
-      if (own.r.costPerExtra < r.costPerExtra) {
-        var least = breakEven(own.s, r.costPerExtra);
-        text = "A personal goal buys a new card payment for " + euro(own.r.costPerExtra) + ", this bonus for " + euro(r.costPerExtra) + ". "
-          + (least < 1 ? "It would stay cheaper even if fewer than 1 of 100 cash payments moved under the personal goal."
-            : "It would stay cheaper even if only " + Math.ceil(least) + " of 100 cash payments moved under the personal goal.");
-      } else text = "For these payments a personal goal is not cheaper than this bonus.";
-    } else text = "The table assumes that the same share of cash payments moves under every rule. That is the first thing a real test should check.";
-    $("compare-says").textContent = text;
-  }
-
-  /* smallest share that has to move before the rule costs more than `cost` per new payment */
-  function breakEven(s, cost) {
-    var lo = 0.05, hi = s.moves;
-    for (var i = 0; i < 9; i++) {
-      var mid = (lo + hi) / 2;
-      if (Model.run(data[s.country], toRule(s), { moves: mid / 100, yours: s.yours / 100 }, { n: 8000 }).costPerExtra > cost) lo = mid; else hi = mid;
+    var own = list[list.length - 1], cost = function (x) { return x.habits; }, says = "";
+    if (own.s !== s) {
+      var here = span(assumed, cost), there = span([["", own.r]].concat(variants(own.s)), cost);
+      says = "Habits alone cost " + euro(r.habits) + " per customer under this bonus and " + euro(own.r.habits) + " under a personal goal. With the other assumptions above it is "
+        + euro(here[0]) + " to " + euro(here[1]) + " against " + euro(there[0]) + " to " + euro(there[1]) + ". ";
     }
-    return hi;
+    $("compare-says").textContent = "All rules pay a customer " + short(most) + " a month at most. The first two columns need no guess about reactions. "
+      + says
+      + "The last column assumes that the same share of customers changes under every rule, and only a test can show whether they do.";
   }
 
-  function simulate(s, options) { return Model.run(data[s.country], toRule(s), { moves: s.moves / 100, yours: s.yours / 100 }, options); }
+  function simulate(s, options) { return Model.run(data[s.country], toRule(s), { react: s.react / 100, yours: s.yours / 100 }, options); }
 
   function warnings(r, s) {
     var list = [], c = index.check.rows.find(function (x) { return x.code === s.country; }), ratio = c.diary / c.official;
@@ -232,28 +246,36 @@
 
   function draw() {
     var s = state, r = simulate(s);
+    shown = r;
     $("copied").textContent = "";
     document.querySelectorAll("[data-for]").forEach(function (e) { e.hidden = e.dataset.for !== s.type; });
     $("legend-full").textContent = s.type === "each" ? "Earns the full bonus already" : "Earns the bonus already";
     clearTimeout(rangeTimer);
-    var empty = !r || !(r.extra > 0);
-    document.querySelectorAll(".field, .money, .compare").forEach(function (e) { e.hidden = empty; });
-    if (empty) {
-      $("headline").textContent = "The diaries have too few of these payments to say.";
-      $("range").textContent = "Choose another shop type or a smaller amount.";
-      $("warn").hidden = true;
-      return;
-    }
+    document.querySelectorAll(".field, .money, .compare").forEach(function (e) { e.hidden = !r; });
+    if (!r) return say("The diaries have none of these payments.", "Choose another shop type or a smaller amount.");
+    var unpaid = !(r.paid > 0); // nobody gets anything, with or without a reaction
+    document.querySelector(".money").hidden = unpaid;
     var count = r.full ? hundred(r.full) : "none";
-    $("headline").textContent = count[0].toUpperCase() + count.slice(1) + " of 100 customers would earn " + (s.type === "each" ? "the full" : "this") + " bonus without changing anything.";
-    drawField(r, s); drawSegments(r); drawMoney(r, s); warnings(r, s);
+    var headline = count[0].toUpperCase() + count.slice(1) + " of 100 customers in " + index.countries[s.country].name + " would earn " + (s.type === "each" ? "the full" : "this") + " bonus without changing anything.";
+    var base = s.yours === 100 ? "This assumes that customers use only this bank\u2019s card." : "This assumes that " + s.yours + " of 100 card payments are made with this bank\u2019s card.";
+    say(headline, unpaid ? "Nobody comes close enough to this goal, even with the bonus. Try a smaller goal." : base);
+    drawField(r, s); drawSegments(r); warnings(r, s);
+    if (!unpaid) drawMoney(r, s);
     rangeTimer = setTimeout(function () {
-      var guess = { moves: s.moves / 100, yours: s.yours / 100 };
-      var q = Model.range(data[s.country], toRule(s), guess, function (x) { return x.full; });
-      var same = Model.run(data[s.country], toRule(s), guess, { alike: true });
-      $("range").textContent = "Likely range " + hundred(Math.min(q[0], r.full)) + " to " + hundred(Math.max(q[1], r.full)) + ". If all customers behaved alike, it would be " + hundred(same.full) + ".";
-      drawRules(r, s);
+      var q = Model.range(data[s.country], toRule(s), { react: s.react / 100, yours: s.yours / 100 }, function (x) { return x.full; });
+      var list = [["everything stays as set above", r]].concat(variants(s)), other = span(list, function (x) { return x.full; });
+      drawAssumptions(list);
+      if (!unpaid) $("range").textContent = base + " Chance in the survey allows " + hundred(Math.min(q[0], r.full)) + " to " + hundred(Math.max(q[1], r.full)) + ", other assumptions " + hundred(other[0]) + " to " + hundred(other[1]) + ".";
+      drawRules(r, s, list);
     }, 120);
+  }
+
+  /* The result, and one calm announcement for screen readers once the input rests. */
+  function say(headline, line) {
+    $("headline").textContent = headline;
+    $("range").textContent = line;
+    clearTimeout(speechTimer);
+    speechTimer = setTimeout(function () { if ($("spoken").textContent !== headline) $("spoken").textContent = headline; }, 600);
   }
 
   function load(code) {
@@ -267,12 +289,22 @@
       $("preset-note").textContent = "";
       document.querySelectorAll("[data-preset]").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
     }
-    return load(s.country).then(function () { state = s; draw(); }).catch(failed);
+    var mine = ++request; // a slow file must not overwrite a newer choice
+    return load(s.country).then(function () { if (mine === request) { state = s; draw(); } }).catch(function () { if (mine === request) failed(); });
   }
 
   function failed() {
-    $("headline").textContent = "The diary data did not load.";
-    $("range").textContent = "Check your connection and reload the page.";
+    clearTimeout(rangeTimer);
+    state = null;
+    document.querySelectorAll(".field, .money, .compare").forEach(function (e) { e.hidden = true; });
+    $("warn").hidden = true;
+    say("The diary data did not load.", "Check your connection and reload the page.");
+  }
+
+  function start() {
+    var shared = fromLink();
+    if (!shared) return preset("austria");
+    write(shared); write(read()); changed();
   }
 
   function preset(name) {
@@ -284,8 +316,8 @@
 
   function fillChecks() {
     var c = index.check, at = index.austria;
-    $("check-austria").textContent = "Austria fits well. The diaries give " + at.diary.toFixed(1) + " card payments in shops per adult and month. The central bank counted " + at.official.toFixed(1) + " for cards issued there in 2024, including business cards.";
-    $("check-countries").textContent = "Other countries fit less well. Across " + c.countries + " countries the diaries reach " + whole(100 * c.medianRatio) + "% of the official number in the middle case, which makes sense because the official number also holds online payments. The order of the countries matches only loosely, with a correlation of " + c.correlation.toFixed(2) + ". The page warns you when a country is far off.";
+    $("check-austria").textContent = "Austria fits well on average. The diaries give " + at.diary.toFixed(1) + " card payments in shops per adult and month. The central bank counted " + at.official.toFixed(1) + " for cards issued there in 2024, including business cards.";
+    $("check-countries").textContent = "Other countries fit less well. Across " + c.countries + " countries the diaries reach " + whole(100 * c.medianRatio) + "% of the official number at the median. That makes sense because the official number also includes online payments. The differences between countries match only loosely, with a correlation of " + c.correlation.toFixed(2) + ". The page warns you when a country is far off.";
     $("check-rows").replaceChildren.apply($("check-rows"), c.rows.map(function (x) { return row([x.name + (x.used ? "" : ", not comparable"), x.diary.toFixed(1), x.official.toFixed(1)]); }));
   }
 
@@ -293,12 +325,12 @@
     index = j;
     Object.keys(j.countries).forEach(function (code) { $("country").add(new Option(j.countries[code].name, code)); });
     fillChecks();
-    var shared = fromLink();
-    if (shared) { write(shared); changed(); } else preset("austria");
+    start();
+    window.addEventListener("hashchange", start);
     $("rule").addEventListener("input", function () { changed(); });
-    $("rule").addEventListener("change", function () { write(Object.assign(read(), {})); changed(); });
+    $("rule").addEventListener("change", function () { write(read()); changed(); });
     $("rule").addEventListener("submit", function (e) { e.preventDefault(); });
-    ["moves", "yours"].forEach(function (id) { $(id).addEventListener("input", function () { changed(true); }); });
+    ["react", "yours"].forEach(function (id) { $(id).addEventListener("input", function () { changed(true); }); });
     document.querySelectorAll("[data-preset]").forEach(function (b) { b.addEventListener("click", function () { preset(b.dataset.preset); }); });
     $("copy").addEventListener("click", function () {
       var url = location.href.split("#")[0] + "#" + link(state);
@@ -306,6 +338,6 @@
       navigator.clipboard.writeText(url).then(function () { $("copied").textContent = "Link copied."; }, function () { $("copied").textContent = "The link is now in the address bar."; });
     });
     var width = 0;
-    new ResizeObserver(function () { var w = $("chart").clientWidth; if (state && w && w !== width) { width = w; draw(); } }).observe($("chart"));
+    new ResizeObserver(function () { var w = $("chart").clientWidth; if (w && w !== width) { width = w; if (state && shown) drawField(shown, state); } }).observe($("chart"));
   }).catch(failed);
 })();

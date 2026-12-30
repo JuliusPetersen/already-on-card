@@ -26,9 +26,10 @@
 
 <main>
 <section class="answer">
-  <h1 id="headline" aria-live="polite">58 of 100 customers would earn the full bonus without changing anything.</h1>
+  <h1 id="headline">58 of 100 customers in Austria would earn the full bonus without changing anything.</h1>
   <p class="range" id="range">&nbsp;</p>
-  <p class="lead">Banks pay customers to use their card more often. Part of that money goes to payments that would have been made by card anyway. Write a bonus below to see how large that part is before it starts. The estimate uses public payment diaries, so it needs no bank data.</p>
+  <p class="vh" id="spoken" role="status"></p>
+  <p class="lead">Banks pay customers to use their card more often. Part of that money goes to payments that would have been made by card anyway. Write a bonus below to see how large that part is before the bonus starts. It runs on public payment diaries, so a consultant or card manager can use it before a bank shares any data.</p>
 </section>
 
 <section class="coupon" id="bonus" aria-labelledby="bonus-title">
@@ -70,93 +71,110 @@
   </ul>
   <div id="chart"></div>
   <p class="caption" id="caption"></p>
+  <div class="pair">
   <table class="segments">
-    <caption>The same customers in the five groups a Visa consulting paper uses for debit cards</caption>
-    <thead><tr><th scope="col">Card payments a month</th><th scope="col">Of 100 customers</th><th scope="col">Earn it already</th></tr></thead>
+    <caption>Where the money goes before anyone changes, by the five groups of a Visa consulting paper</caption>
+    <thead><tr><th scope="col">Card payments a month</th><th scope="col">Of 100 customers</th><th scope="col">Of each €100</th></tr></thead>
     <tbody id="segments"></tbody>
   </table>
+  <table class="segments">
+    <caption>How far other assumptions move the number</caption>
+    <thead><tr><th scope="col">If</th><th scope="col">Earn it already, of 100</th></tr></thead>
+    <tbody id="assumptions"></tbody>
+  </table>
+  </div>
 </section>
 
 <section class="money" aria-labelledby="money-title">
   <h2 id="money-title">What the money buys</h2>
+  <p class="says" id="habits"></p>
   <div class="sliders">
-    <p><label for="moves">Cash payments that move to the card</label>
-      <output id="moves-out" for="moves"></output>
-      <input id="moves" type="range" min="1" max="30" step="1" value="5" aria-describedby="moves-help">
-      <span id="moves-help" class="help"></span></p>
+    <p><label for="react">Customers who change to earn more</label>
+      <output id="react-out" for="react"></output>
+      <input id="react" type="range" min="1" max="60" step="1" value="20" aria-describedby="react-help">
+      <span id="react-help" class="help"></span></p>
     <p><label for="yours">Card payments made with your bank's card</label>
       <output id="yours-out" for="yours"></output>
       <input id="yours" type="range" min="20" max="100" step="5" value="100" aria-describedby="yours-help">
-      <span id="yours-help" class="help">Lower this if many customers also hold another bank's card.</span></p>
+      <span id="yours-help" class="help">Lower this if many customers also use another bank's card. Those payments can then move to your card too.</span></p>
   </div>
-  <p class="says" id="says"></p>
+  <p id="says"></p>
   <div class="bar" id="bar" role="img"></div>
+  <p class="bar-labels" id="bar-labels" aria-hidden="true"></p>
   <dl class="facts">
-    <div><dt>Bonus per new card payment</dt><dd id="cost"></dd></div>
-    <div><dt id="earned-label">What the bank earns on it</dt><dd id="earned"></dd></div>
-    <div><dt>Months the new habit has to last to pay back one bonus month</dt><dd id="months"></dd></div>
-    <div><dt>Customers needed in each group to measure the effect</dt><dd id="group"></dd></div>
+    <div><dt>Bonus per new payment on your card</dt><dd id="cost"></dd></div>
+    <div><dt id="earned-label">Interchange the bank earns on it</dt><dd id="earned"></dd></div>
+    <div><dt>Months the new habit has to last until interchange pays back one bonus month</dt><dd id="months"></dd></div>
+    <div><dt>Customers needed in each group to measure the effect, at 5% significance and 80% power</dt><dd id="group"></dd></div>
   </dl>
+  <p class="wide">The payback counts interchange only. Visa's debit paper asks banks to look at main bank revenue as well, and that would shorten it.</p>
 </section>
 
 <section class="compare" aria-labelledby="compare-title">
   <h2 id="compare-title">The same customers under other rules</h2>
   <div class="scroll"><table>
-    <thead><tr><th scope="col">Rule</th><th scope="col">Earn it already, of 100</th><th scope="col">Of €100, spent on old payments</th><th scope="col">Bonus per new payment</th></tr></thead>
+    <thead><tr><th scope="col">Rule</th><th scope="col">Earn it already, of 100</th><th scope="col">Cost before anyone changes, per customer a month</th><th scope="col">Bonus per new payment</th></tr></thead>
     <tbody id="rules"></tbody>
   </table></div>
   <p id="compare-says"></p>
+  <h3>What I would tell a bank</h3>
+  <p class="wide">Do not pay from the first payment. That is where most of the money goes to habits that exist already. Start paying above the usual number, or set each customer a goal above their own usual month. Test both against a group without a bonus, because nobody knows yet which of the two moves more payments.</p>
   <p><button type="button" id="copy">Copy a link to this bonus</button> <span id="copied" role="status"></span></p>
 </section>
 
 <section class="notes" id="notes">
-  <h2>How it works</h2>
-  <p>In 2023 and 2024 the European Central Bank asked about 41,000 people in 18 countries to write down every payment they made on one day. The public file shows the amount, the type of shop, whether they paid by card or cash, and whether the shop would have taken a card. That last answer matters here, because a bank never sees the cash payments it could win.</p>
-  <p>One day per person is not a month. I fitted how much people differ in how often they pay and how often they choose the card, then drew 20,000 customers from that and gave each one a month. The likely range comes from repeating the fit on 40 redrawn copies of the diaries.</p>
-  <p>Customers who already have the full bonus get no reason to change. The others move the share of their cash payments that you set with the slider. I assume that nobody chases a goal more than ten payments away.</p>
+  <h2>How one diary day becomes a month</h2>
+  <p>In 2023 and 2024 the European Central Bank had about 41,000 people in 18 countries write down the payments they made on one day. The public file shows the amount, the type of shop, whether they paid by card or cash, and whether the shop would have taken a card. That last answer matters here, because a bank never sees the cash payments it could win.</p>
+  <p>I fitted how much people differ in how often they pay and how often they choose the card. Then I drew 20,000 customers from that and gave each one a month. The range below the headline comes from repeating the fit on 40 redrawn copies of the diaries. It covers chance in who kept a diary, not the assumptions of the model.</p>
+  <p>One diary day cannot show whether a person always pays that way or only did so on that day. I count all of it as habit, which makes customers as different as the diaries allow. For a goal below the average month that gives a low number, for a goal above it a high one. The table below the chart shows what changes if only half of it is habit.</p>
+  <p>Customers who already have the full bonus get no reason to change. Of the others, the share you set with the slider moves exactly the payments they need to earn more, if they have enough of them. I assume that nobody moves more than ten payments in a month. For the personal goal I also assume that one person's months differ by about 30%, because the diaries cannot show that.</p>
 
-  <h2>What I checked</h2>
+  <h2>How well it matches official card counts</h2>
   <p id="check-austria"></p>
+  <p>This checks the average. It does not check how much customers differ, which matters just as much for the headline. A bank can check that with one count of its own.</p>
   <p id="check-countries"></p>
-  <details><summary>Card payments per person and month, diary against official count</summary>
-    <div class="scroll"><table><thead><tr><th scope="col">Country</th><th scope="col">Diary, in shops</th><th scope="col">Official, all payments</th></tr></thead><tbody id="check-rows"></tbody></table></div>
+  <details><summary>Card payments per inhabitant and month, children included</summary>
+    <div class="scroll"><table><thead><tr><th scope="col">Country</th><th scope="col">Diary, in shops</th><th scope="col">Official, shops and online</th></tr></thead><tbody id="check-rows"></tbody></table></div>
   </details>
 
   <h2>What I got wrong first</h2>
-  <p>I started with a different idea. The diaries also ask how people would like to pay, so I wanted to aim the bonus at people who like cards and still use cash. When the 2026 results came out I could test it. Cash did fall more in countries with many such payments, but simply knowing how much cash a country used in 2024 predicted the fall better. The question about preferences added almost nothing. I dropped the idea and looked at the rule of the bonus instead of the person.</p>
+  <p>I started with a different idea. The diaries also ask how people like to pay, so I wanted to aim the bonus at people who prefer cards or have no clear preference, and still use cash. The ECB's 2026 results let me test it. Cash did fall more in countries with many such payments, but a country's cash share in 2024 predicted the fall better. Once I knew the cash share, the preferences added almost nothing. With only 17 countries that is a hint and no proof, but it was enough for me to look at the rule of the bonus instead of the person.</p>
+  <p>My first version also let customers move payments that earned them nothing. That made the personal goal look better than it is. Now only payments that bring the customer more bonus are moved.</p>
 
   <h2>How I would test it with a bank</h2>
   <p>The first number needs no campaign. Count last month's card payments per customer and compare the real share above the goal with the share shown here. If the two are far apart, use the bank's own counts and drop my simulation.</p>
-  <p>Then run two rules against a control group for three months, with groups at least as large as the number above. The control group matters because card use grows by itself. Debit card payments inside Austria rose 8.7% in 2025. Keep counting for three months after the last payout, since a habit that ends with the bonus never pays it back.</p>
+  <p>Then run two rules against a control group for three months, with groups at least as large as the last figure under What the money buys. That is enough to see whether a rule works. Telling two similar rules apart takes far larger groups. The control group matters because card use grows by itself. Debit card payments inside Austria rose 8.7% in 2025. Keep counting for three months after the last payout, since a habit that ends with the bonus never pays it back.</p>
 
   <h2>What this does not know</h2>
   <ul>
-    <li>No bank and no customer has tested this page. The share of cash payments that move is your assumption, not a forecast.</li>
-    <li>Differences between customers come from single days. If all customers behaved alike, the headline number would be quite different, so the page shows that case too.</li>
+    <li>No bank and no customer has tested this page. The share of customers who change is your assumption, not a forecast.</li>
+    <li>The trial in Mexico paid much more, 60 or 300 pesos. The effect of the 300 pesos in cash was concentrated among customers who already used their card more. So it is open whether any of these rules reaches people who mostly pay cash.</li>
+    <li>The headline assumes that every card payment is made with this bank's card and that every customer has signed up for the bonus.</li>
     <li>The diaries cover shops, not online payments. Where online payments count, more customers earn the bonus already.</li>
-    <li>The interviews ran from September 2023 to June 2024. Card use has grown since, which again raises the share that earns it already.</li>
-    <li>The bank's income is only interchange, set at the 0.2% cap for consumer debit cards in the EU. Savings on cash and scheme support are left out.</li>
+    <li>The diaries do not separate debit from credit cards here. A bonus for debit cards only reaches fewer payments.</li>
+    <li>The interviews ran from September 2023 to June 2024. Card use has grown since.</li>
+    <li>The bank's income is only interchange, set at the 0.2% cap for consumer debit cards in the EU.</li>
     <li>Germany and the Netherlands ran their own surveys and are not in the public file.</li>
   </ul>
 
   <h2>What exists already</h2>
-  <p>Banks can simulate reward rules on their own customer data, for example with the Promotion Engine from Nova Services. Card networks offer analytics and test tools to their clients. Several vendors have calculators where you type in the uplift you hope for. I found no public tool that estimates the share already on card from open data before a bank shares anything. That gap is what this page is for.</p>
+  <p>Banks can simulate reward rules on their own customer data, for example with the Promotion Engine from Nova Services. Card networks offer analytics and test tools to their clients. Several vendors have calculators where you type in the uplift you hope for. I found no public tool that estimates the share already on card from open data before a bank shares anything.</p>
 
   <h2>Sources</h2>
   <ul class="sources" id="sources">
-    <li><a href="https://www.ecb.europa.eu/stats/ecb_surveys/space/html/index.en.html">European Central Bank, SPACE payment diaries</a>. Public microdata for 2024 and 2022, results for 2026 published on 25 November 2026</li>
+    <li><a href="https://www.ecb.europa.eu/stats/ecb_surveys/space/html/index.en.html">European Central Bank, SPACE payment diaries</a>. Public microdata for 2024, results for 2026 published on 25 November 2026</li>
     <li><a href="https://data.ecb.europa.eu/data/datasets/PAY">European Central Bank, payments statistics</a>. Card payments per person in both halves of 2024</li>
     <li><a href="https://www.oenb.at/isawebstat/stabfrage/createReport?lang=DE&amp;report=5.4.2">Oesterreichische Nationalbank, table 5.4.2</a>. Payments with cards issued in Austria, updated 18 November 2026</li>
     <li><a href="https://ec.europa.eu/eurostat/databrowser/view/demo_pjan/default/table">Eurostat, demo_pjan</a>. People by age on 1 January 2024</li>
-    <li><a href="https://www.raiffeisen.at/noew/rlb/de/privatkunden/aktionen/joe-kooperation.html">Raiffeisen in Vienna and Lower Austria, bonus with the jö club</a>, read on 29 December 2026. It pays 10 points for each debit card payment above €10, for up to 10 payments a month. 100 points are worth €1</li>
+    <li><a href="https://www.raiffeisen.at/noew/rlb/de/privatkunden/aktionen/joe-kooperation.html">Raiffeisen in Vienna and Lower Austria, bonus with the jö club</a>, read on 29 December 2026. It pays 10 points for each debit card payment above €10, for up to 10 payments a month. 100 points are worth €1. Online payments count too. This page also counts payments of exactly €10</li>
     <li><a href="https://www.rba.hr/en/individuals/products-and-services/accounts-and-cards/accounts/uvjeti-promotivne-akcije-10-eura-za-10-transakcija.html">Raiffeisenbank in Croatia, 10 EUR for 10 Transactions</a>, 1 August to 31 December 2026, for new clients</li>
     <li><a href="https://www.tcd.ie/Economics/TEP/2026/TEP1826.pdf">Trinity Economics Papers 1826</a>, September 2026. Field trial with 1.5 million bank customers in Mexico</li>
     <li><a href="https://link.springer.com/article/10.1007/s10693-020-00342-9">Journal of Financial Services Research, 2020</a>. Debit rewards pilot at a bank in the US Midwest</li>
-    <li><a href="https://corporate.visa.com/content/dam/VCOM/global/services/documents/vca-optimizing-your-debit-business-paper-vf.pdf">Visa Consulting &amp; Analytics, Optimizing your debit card business</a>. The five customer groups by payments a month</li>
+    <li><a href="https://corporate.visa.com/content/dam/VCOM/global/services/documents/vca-optimizing-your-debit-business-paper-vf.pdf">Visa Consulting &amp; Analytics, Optimizing your debit card business</a>. The five customer groups by payments a month, and the point about main bank revenue</li>
     <li><a href="https://eur-lex.europa.eu/eli/reg/2015/751/oj">Regulation (EU) 2015/751</a>. Interchange cap of 0.2% for consumer debit cards</li>
     <li><a href="http://www.novaservices.hu/promotion-engine-overview">Nova Services, Promotion Engine</a>, read on 30 December 2026</li>
   </ul>
-  <p class="independent">This is an independent student project. No bank, card network or central bank is involved in it or has approved it. I built it with Claude Code and made the choices about the problem, the method and the tests.</p>
+  <p class="independent">This is an independent student project. No bank, card network or central bank is involved in it or has approved it. I built it with Claude Code and made the choices about the problem, the method and the tests. The <a href="https://github.com/JuliusPetersen/already-on-card">code and data pipeline</a> are public.</p>
 </section>
 </main>
 <script src="model.js"></script>
