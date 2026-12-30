@@ -244,7 +244,8 @@
       $("warn").hidden = true;
       return;
     }
-    $("headline").textContent = hundred(r.full) + " of 100 customers would earn " + (s.type === "each" ? "the full" : "this") + " bonus without changing anything.";
+    var count = r.full ? hundred(r.full) : "none";
+    $("headline").textContent = count[0].toUpperCase() + count.slice(1) + " of 100 customers would earn " + (s.type === "each" ? "the full" : "this") + " bonus without changing anything.";
     drawField(r, s); drawSegments(r); drawMoney(r, s); warnings(r, s);
     rangeTimer = setTimeout(function () {
       var guess = { moves: s.moves / 100, yours: s.yours / 100 };
