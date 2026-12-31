@@ -1,10 +1,12 @@
 # Already on card
 
-Banks pay customers to use their card more often. Part of that money goes to payments that would have been made by card anyway. This page estimates how large that part is before a bonus starts, from public payment diaries and without any bank data. A consultant or card manager can use it before a bank shares numbers.
+Banks set card goals that most customers already meet. I looked up 19 offers from 17 banks in eight euro countries that reward a number of card payments a month. In the typical one, 98 of 100 cardholders would meet the goal without changing anything if this were their main card. With only 30 of 100 card payments on it, 78 would.
+
+This page shows how I get to these numbers and lets you test any other card bonus. It uses public payment diaries, so a consultant or card manager can use it before a bank shares data. Once the bank has counted its customers, its own five numbers replace the diaries.
 
 Live page: https://already-on-card.bot-pulse.workers.dev
 
-You write the bonus as a sentence, for example 10 cents for each card payment of €10 or more, from payment 1 to payment 10 in a month. The page then shows
+You load one of the 19 offers or write the bonus as a sentence, for example 10 cents for each card payment of €10 or more, from payment 1 to payment 10 in a month. The page then shows
 
 - how many of 100 customers would get the full bonus without changing anything
 - what the bonus costs before anyone changes, and which customers that money goes to
@@ -24,7 +26,9 @@ Before anyone changes a habit, that rule costs the bank about €0.76 per custom
 2. `pipeline/build_data.py` counts these payments per person and day for each country, shop type and amount. It fits two numbers for how much people differ, one for how often they pay and one for how often they choose the card. Then it repeats everything on 40 redrawn copies of the diaries for the survey range.
 3. `public/model.js` draws 20,000 customers in the browser, gives each one a month, and applies the bonus with and without a reaction.
 
-There is no server and no tracking.
+4. `pipeline/evidence.py` holds the 19 offers with links, runs them through the same model and compares the spread between customers with Swiss card data.
+
+There is no server and no tracking. A bank's own count stays in the browser unless you copy a link.
 
 ## What changed on the way
 
@@ -34,6 +38,7 @@ The first model let customers move payments that earned them nothing, which made
 
 ## Decisions
 
+- **Two kinds of cards.** Every offer is shown for a main card and for a card that gets only 30 of 100 card payments. A low goal can wake up a second card. It gives nobody a reason to use a main card more.
 - **One day is not a month.** Everything that makes two payments on the same day alike counts as a lasting habit. That makes customers look as different as the diaries allow. The page also shows the result if only half of that is habit, and the opposite case, in which all customers behave alike.
 - **The reaction is a slider, not a forecast.** The default is 20 of 100 customers among those who can still earn more. For the Austrian rule that means 3.3% more card payments. Next to it stand two field results. The trial in Mexico used goals above the own usual level, the pilot in the US asked for ten payments a month.
 - **Rules are compared at the same maximum payout per customer**, and first by what they cost before anyone reacts, because that part needs no guess. A goal that is harder to reach always looks better there, so the table also shows the new payments each rule brings under the same assumed reaction.
@@ -43,7 +48,12 @@ The first model let customers move payments that earned them nothing, which made
 
 ## Not validated yet
 
-No bank and no customer has tested this. The official card count for Austria confirms the average (16.0 against 16.9 payments per adult and month), not how much customers differ. A bank can check that by counting last month's card payments per customer. The reaction can only be measured in a test with a control group. The diaries leave out online payments and date from September 2023 to June 2024, so the true share that earns a bonus already is probably higher today.
+No bank and no customer has tested this. Two checks against real card data exist.
+
+- The official card count for Austria confirms the average, with 16.0 payments per adult and month in the diaries against 16.9.
+- A Swiss study of three million debit cards shows how much cardholders differ. There 70 of 100 made more than ten payments a month. The model says 63 for Austria, and 72 if only half of the differences are habit. It is another country and the time of the pandemic, and the study leaves out cards with a quiet month.
+
+The offers are the ones I found by searching for a required number of payments. They are not a sample of the market. The reaction can only be measured in a test with a control group. The diaries leave out online payments and date from September 2023 to June 2024, so the true share that earns a bonus already is probably higher today.
 
 ## Run it
 
@@ -52,6 +62,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python pipeline/fetch.py         # public files from the ECB and Eurostat, about 10 MB
 .venv/bin/python pipeline/build_data.py
 .venv/bin/python pipeline/first_idea.py
+.venv/bin/python pipeline/evidence.py      # needs only the files in public/data
 .venv/bin/python -m unittest discover tests
 python3 -m http.server 8955 --directory public
 ```
@@ -60,7 +71,7 @@ The tests run the browser model in Node or in macOS JavaScriptCore and compare i
 
 ## Sources
 
-All sources are listed with links at the end of the page. The main ones are the ECB's SPACE microdata for 2024 and its 2026 results, the ECB and OeNB payment statistics, and Eurostat's population table. The microdata is not in this repository. `pipeline/fetch.py` downloads it from the ECB.
+All sources are listed with links at the end of the page. The main ones are the ECB's SPACE microdata for 2024 and its 2026 results, the card study by SIX and the University of St. Gallen, the ECB and OeNB payment statistics, and Eurostat's population table. The microdata is not in this repository. `pipeline/fetch.py` downloads it from the ECB.
 
 ## About
 

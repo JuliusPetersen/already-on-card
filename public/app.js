@@ -11,8 +11,9 @@
     personal: { type: "own", amount: 1, plus: 30, size: 2, place: "all",
       note: "The goal is 30% above the average of the customer\u2019s own last three months, and at least four payments. A bank in Mexico tested goals like this." }
   };
-  var SEGMENTS = [["none", 0, 0], ["1 to 2", 1, 2], ["3 to 10", 3, 10], ["11 to 20", 11, 20], ["more than 20", 21, Infinity]];
-  var index, data = {}, state = null, rangeTimer = 0, speechTimer = 0, request = 0, heldScale = 0, shown = null;
+  var SEGMENTS = ["none", "1 to 2", "3 to 10", "11 to 20", "more than 20"];
+  var COUNT = /^\d+(\.\d+)?(-\d+(\.\d+)?){4}$/;
+  var index, evidence, data = {}, state = null, counting = false, rangeTimer = 0, speechTimer = 0, request = 0, heldScale = 0, shown = null;
 
   var whole = function (x) { return Math.round(x).toLocaleString("en-GB"); };
   var hundred = function (x) { return x > 0 && x < 0.005 ? "fewer than 1" : x < 1 && x > 0.995 ? "more than 99" : whole(100 * x); };
@@ -50,7 +51,8 @@
       from: from, to: Math.max(from, Math.round(limit($("to").value, 1, MAX_GOAL, 10))),
       goal: Math.round(limit($("goal").value, 1, MAX_GOAL, 10)), plus: limit($("plus").value, 5, 200, 30),
       size: Number($("size").value), place: $("place").value,
-      react: Number($("react").value), yours: Number($("yours").value)
+      react: Number($("react").value), yours: Number($("yours").value),
+      count: counting ? countInputs().map(function (i) { return limit(i.value, 0, 1e9, 0); }) : null
     };
   }
 
@@ -61,13 +63,23 @@
     ["from", "to", "goal", "plus", "size", "place", "react", "yours"].forEach(function (k) { if (s[k] !== undefined) $(k).value = s[k]; });
   }
 
+  /* the bank's own count, one input per customer group */
+  function countInputs() { return SEGMENTS.map(function (_, g) { return $("count-" + g); }); }
+  function setCount(values) {
+    counting = !!values;
+    if (values) countInputs().forEach(function (input, g) { input.value = values[g]; });
+    document.querySelectorAll(".count").forEach(function (e) { e.hidden = !counting; });
+    document.querySelectorAll(".diary").forEach(function (e) { e.hidden = counting; });
+    $("count-toggle").textContent = counting ? "Go back to the diaries" : "Put in a bank\u2019s own count";
+  }
+
   function toRule(s) {
     return { type: s.type, amount: s.amount, from: s.from, to: s.to, goal: s.goal, plus: s.plus / 100, minSize: s.size,
       places: index.places.map(function (_, i) { return s.place === "all" || Number(s.place) === i; }) };
   }
 
   var KEYS = ["country", "type", "amount", "from", "to", "goal", "plus", "size", "place", "react", "yours"];
-  function link(s) { return KEYS.map(function (k) { return k + "=" + s[k]; }).join("&"); }
+  function link(s) { return KEYS.map(function (k) { return k + "=" + s[k]; }).join("&") + (s.count ? "&count=" + s.count.join("-") : ""); }
   function fromLink() {
     var q = new URLSearchParams(location.hash.slice(1)), s = {};
     if (!index.countries[q.get("country")] || !/^(each|reach|own)$/.test(q.get("type"))) return null;
@@ -77,6 +89,7 @@
     s.amount = limit(s.amount, 0.01, 200, 1);
     s.react = limit(s.react, 1, 60, 20);
     s.yours = limit(s.yours, 20, 100, 100);
+    if (COUNT.test(q.get("count"))) s.count = q.get("count").split("-").map(Number);
     return s;
   }
 
@@ -128,7 +141,7 @@
     for (i = 0; i <= last; i += 5) el("text", { x: (i + 0.5) * step, y: floor + 17, "text-anchor": "middle" }, svg, i === last ? i + "+" : i);
     el("text", { x: 0, y: floor + 37 }, svg, "Payments that count, in a month without the bonus");
     if (goal) drawGoal(svg, s, goal, step, floor, width, hadFocus, last);
-    $("caption").textContent = people + " simulated customers, drawn from the diaries of " + whole(index.countries[s.country].people) + " cardholders in " + index.countries[s.country].name + "."
+    $("caption").textContent = people + " simulated customers, " + (s.count ? "weighted by the bank\u2019s own count" : "drawn from the diaries of " + whole(index.countries[s.country].people) + " cardholders in " + index.countries[s.country].name) + "."
       + (goal ? " Drag the line to move the goal." : " Each customer has a personal goal, so there is no single line.");
   }
 
@@ -160,21 +173,22 @@
   }
 
   function drawSegments(r) {
-    $("segments").replaceChildren.apply($("segments"), SEGMENTS.map(function (g) {
+    SEGMENTS.forEach(function (_, g) {
       var people = 0, paid = 0;
-      r.bins.forEach(function (b, k) { if (k >= g[1] && k <= g[2]) { people += b.full + b.room; paid += b.paid; } });
-      return row([g[0], hundred(people / r.n), r.habits > 0 ? "\u20ac" + (paid ? hundred(paid / r.n / r.habits) : "0") : "nothing yet"]);
-    }));
+      r.bins.forEach(function (b, k) { if (k >= Model.GROUPS[g][0] && k <= Model.GROUPS[g][1]) { people += b.full + b.room; paid += b.paid; } });
+      $("share-" + g).textContent = hundred(people / r.n);
+      $("money-" + g).textContent = r.habits > 0 ? "\u20ac" + (paid ? hundred(paid / r.n / r.habits) : "0") : "nothing yet";
+    });
   }
 
   /* The same bonus under other assumptions, as [what is different, result]. */
   function variants(s) {
     var fall = index.cashShare[s.country], list = [];
-    if (fall && fall[1] < fall[0]) list.push(["cash use has fallen since 2024 as in the ECB\u2019s 2026 survey", simulate(s, { less: 1 - fall[1] / fall[0] })]);
-    if (s.yours > 70) list.push(["only 70 of 100 card payments are made with your bank\u2019s card", simulate(Object.assign({}, s, { yours: 70 }))]);
+    if (!s.count && fall && fall[1] < fall[0]) list.push(["cash use has fallen since 2024 as in the ECB\u2019s 2026 survey", simulate(s, { less: 1 - fall[1] / fall[0] })]);
+    if (!s.count && s.yours > 70) list.push(["only 70 of 100 card payments are made with your bank\u2019s card", simulate(Object.assign({}, s, { yours: 70 }))]);
     if (s.type === "own") list.push(["a customer\u2019s months hardly differ", simulate(s, { swing: 0 })]);
     list.push(["only half of the differences between customers are lasting habits", simulate(s, { lasting: 0.5 })]);
-    list.push(["all customers have the same habits", simulate(s, { alike: true })]);
+    if (!s.count) list.push(["all customers have the same habits", simulate(s, { alike: true })]);
     return list;
   }
 
@@ -233,7 +247,10 @@
       + "The last two columns assume that the same share of customers changes under every rule, and only a test can show whether they do.";
   }
 
-  function simulate(s, options) { return Model.run(data[s.country], toRule(s), { react: s.react / 100, yours: s.yours / 100 }, options); }
+  function simulate(s, options) {
+    var r = Model.run(data[s.country], toRule(s), { react: s.react / 100, yours: s.yours / 100 }, options);
+    return r && s.count ? Model.counted(r, s.count) || r : r;
+  }
 
   function warnings(r, s) {
     var list = [], c = index.check.rows.find(function (x) { return x.code === s.country; }), ratio = c.diary / c.official;
@@ -256,16 +273,16 @@
     var unpaid = !(r.paid > 0); // nobody gets anything, with or without a reaction
     document.querySelector(".money").hidden = unpaid;
     var count = r.full ? hundred(r.full) : "none";
-    var headline = count[0].toUpperCase() + count.slice(1) + " of 100 customers in " + index.countries[s.country].name + " would earn " + (s.type === "each" ? "the full" : "this") + " bonus without changing anything.";
-    var base = s.yours === 100 ? "This assumes that customers use only this bank\u2019s card." : "This assumes that " + s.yours + " of 100 card payments are made with this bank\u2019s card.";
+    var headline = count[0].toUpperCase() + count.slice(1) + " of 100 customers " + (s.count ? "of this bank" : "in " + index.countries[s.country].name) + " would earn " + (s.type === "each" ? "the full" : "this") + " bonus without changing anything.";
+    var base = s.count ? "This uses the bank\u2019s own count. Inside each group the payments are spread as in the diaries." : s.yours === 100 ? "This assumes that customers use only this bank\u2019s card." : "This assumes that " + s.yours + " of 100 card payments are made with this bank\u2019s card.";
     say(headline, unpaid ? "Nobody comes close enough to this goal, even with the bonus. Try a smaller goal." : base);
     drawField(r, s); drawSegments(r); warnings(r, s);
     if (!unpaid) drawMoney(r, s);
     rangeTimer = setTimeout(function () {
-      var q = Model.range(data[s.country], toRule(s), { react: s.react / 100, yours: s.yours / 100 }, function (x) { return x.full; });
+      var q = s.count ? null : Model.range(data[s.country], toRule(s), { react: s.react / 100, yours: s.yours / 100 }, function (x) { return x.full; });
       var list = [["everything stays as set above", r]].concat(variants(s)), other = span(list, function (x) { return x.full; });
       drawAssumptions(list);
-      if (!unpaid) $("range").textContent = base + " Chance in the survey allows " + hundred(Math.min(q[0], r.full)) + " to " + hundred(Math.max(q[1], r.full)) + ", other assumptions " + hundred(other[0]) + " to " + hundred(other[1]) + ".";
+      if (!unpaid) $("range").textContent = base + (q ? " Chance in the survey allows " + hundred(Math.min(q[0], r.full)) + " to " + hundred(Math.max(q[1], r.full)) + ", other assumptions " : " Other assumptions allow ") + hundred(other[0]) + " to " + hundred(other[1]) + ".";
       drawRules(r, s, list);
     }, 120);
   }
@@ -280,7 +297,7 @@
 
   function load(code) {
     if (data[code]) return Promise.resolve();
-    return fetch("data/" + code + ".json").then(function (x) { if (!x.ok) throw new Error(x.status); return x.json(); }).then(function (j) { data[code] = j; });
+    return get("data/" + code + ".json").then(function (j) { data[code] = j; });
   }
 
   function changed(keepNote) {
@@ -303,11 +320,67 @@
 
   function start() {
     var shared = fromLink();
+    setCount(shared && shared.count);
     if (!shared) return preset("austria");
     write(shared); write(read()); changed();
   }
 
+  /* what real banks ask for, one row per goal */
+  function drawOffers() {
+    var rows = [];
+    evidence.goals.forEach(function (o) {
+      var last = rows[rows.length - 1];
+      if (last && last[0].goal === o.goal) last.push(o); else rows.push([o]);
+    });
+    $("offers").replaceChildren.apply($("offers"), rows.map(function (same) {
+      var tr = row([same[0].goal, "", "", spread(same, "main"), spread(same, "second")]);
+      same.forEach(function (o) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = o.bank + ", " + o.country;
+        b.setAttribute("aria-label", o.bank + " in " + index.countries[o.country].name + ", load this rule");
+        b.addEventListener("click", function () { tryOffer(o); });
+        tr.children[1].appendChild(b);
+      });
+      tr.children[2].className = "track";
+      drawTrack(tr.children[2], same);
+      return tr;
+    }));
+  }
+
+  function linkOffers() {
+    evidence.goals.forEach(function (o, i) {
+      var a = document.createElement("a");
+      a.href = o.url;
+      a.textContent = o.bank;
+      if (i) $("offer-links").append(", ");
+      $("offer-links").append(a);
+    });
+  }
+
+  function spread(list, key) {
+    var x = list.map(function (o) { return Math.round(100 * o[key]); }), lo = Math.min.apply(null, x), hi = Math.max.apply(null, x);
+    return lo === hi ? String(lo) : lo + " to " + hi;
+  }
+
+  function drawTrack(cell, list) {
+    var svg = el("svg", { viewBox: "0 0 300 20", "aria-hidden": "true" }, cell);
+    el("line", { "class": "rail", x1: 8, x2: 292, y1: 10, y2: 10 }, svg);
+    [["second", "room"], ["main", "full"]].forEach(function (k) {
+      list.forEach(function (o) { el("circle", { "class": k[1], cx: 8 + 284 * o[k[0]], cy: 10, r: k[1] === "full" ? 6 : 5.4 }, svg); });
+    });
+  }
+
+  function tryOffer(o) {
+    setCount(null);
+    write({ country: o.country, type: "reach", amount: o.amount || 1, goal: o.goal, size: o.size, place: "all" });
+    $("preset-note").textContent = o.note + (o.amount ? "" : " That is not a monthly amount, so the \u20ac1 above is only a placeholder.");
+    changed(true).then(function () { $("bonus").scrollIntoView(); });
+    document.querySelectorAll("[data-preset]").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
+  }
+
   function preset(name) {
+    setCount(null);
     write(EXAMPLES[name]);
     $("preset-note").textContent = EXAMPLES[name].note;
     document.querySelectorAll("[data-preset]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.preset === name)); });
@@ -318,13 +391,19 @@
     var c = index.check, at = index.austria;
     $("check-austria").textContent = "Austria fits well on average. The diaries give " + at.diary.toFixed(1) + " card payments in shops per adult and month. The central bank counted " + at.official.toFixed(1) + " for cards issued there in 2024, including business cards.";
     $("check-countries").textContent = "Other countries fit less well. Across " + c.countries + " countries the diaries reach " + whole(100 * c.medianRatio) + "% of the official number at the median. That makes sense because the official number also includes online payments. The differences between countries match only loosely, with a correlation of " + c.correlation.toFixed(2) + ". The page warns you when a country is far off.";
+    $("check-spread").replaceChildren.apply($("check-spread"), evidence.spread.map(function (x) { return row([x[0]].concat(x.slice(1).map(whole))); }));
     $("check-rows").replaceChildren.apply($("check-rows"), c.rows.map(function (x) { return row([x.name + (x.used ? "" : ", not comparable"), x.diary.toFixed(1), x.official.toFixed(1)]); }));
   }
 
-  fetch("data/index.json").then(function (x) { if (!x.ok) throw new Error(x.status); return x.json(); }).then(function (j) {
-    index = j;
+  function get(path) { return fetch(path).then(function (x) { if (!x.ok) throw new Error(x.status); return x.json(); }); }
+
+  Promise.all([get("data/index.json"), get("data/evidence.json")]).then(function (files) {
+    var j = index = files[0];
+    evidence = files[1];
     Object.keys(j.countries).forEach(function (code) { $("country").add(new Option(j.countries[code].name, code)); });
     fillChecks();
+    drawOffers();
+    linkOffers();
     start();
     window.addEventListener("hashchange", start);
     $("rule").addEventListener("input", function () { changed(); });
@@ -332,6 +411,12 @@
     $("rule").addEventListener("submit", function (e) { e.preventDefault(); });
     ["react", "yours"].forEach(function (id) { $(id).addEventListener("input", function () { changed(true); }); });
     document.querySelectorAll("[data-preset]").forEach(function (b) { b.addEventListener("click", function () { preset(b.dataset.preset); }); });
+    $("count-toggle").addEventListener("click", function () {
+      setCount(counting ? null : SEGMENTS.map(function (_, g) { return parseInt($("share-" + g).textContent, 10) || 0; }));
+      changed(true);
+      if (counting) $("count-0").focus();
+    });
+    countInputs().forEach(function (i) { i.addEventListener("input", function () { changed(true); }); });
     $("copy").addEventListener("click", function () {
       var url = location.href.split("#")[0] + "#" + link(state);
       history.replaceState(null, "", url);

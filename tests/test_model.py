@@ -6,10 +6,7 @@ separately in numpy, has to give the same results.
 import json
 import math
 import re
-import shutil
-import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -17,27 +14,16 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / "public"
-JSC = "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc"
+sys.path.insert(0, str(ROOT / "pipeline"))
+from browser_model import js, run_script  # noqa: E402
+import evidence  # noqa: E402
+
 INDEX = json.loads((PUBLIC / "data" / "index.json").read_text())
 ALL = [True] * len(INDEX["places"])
 
 
 def country(code):
     return json.loads((PUBLIC / "data" / f"{code}.json").read_text())
-
-
-def js(expression, **values):
-    engine = shutil.which("node") or JSC
-    names = "".join(f"var {k} = {json.dumps(v)};\n" for k, v in values.items())
-    code = (PUBLIC / "model.js").read_text() + names + (
-        "var show = typeof print === 'undefined' ? console.log : print;\nshow(JSON.stringify(" + expression + "));")
-    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
-        f.write(code)
-    out = subprocess.run([engine, f.name], capture_output=True, text=True, timeout=100)
-    Path(f.name).unlink()
-    if out.returncode:
-        raise AssertionError(out.stdout + out.stderr)
-    return json.loads(out.stdout)
 
 
 def rule(**k):
@@ -146,7 +132,6 @@ class Model(unittest.TestCase):
 
     def test_spread_finds_known_differences(self):
         """Make up people with known differences, one day each, and fit them again."""
-        sys.path.insert(0, str(ROOT / "pipeline"))
         from build_data import spread
         rng = np.random.default_rng(11)
         for s, c in ((5.0, 2.5), (1.5, 8.0)):
@@ -173,6 +158,24 @@ class Model(unittest.TestCase):
         for got, want in zip(means, (12.5, 6, 0.7)):
             self.assertAlmostEqual(got, want, delta=0.06)
 
+    def test_a_banks_own_count(self):
+        """The simulated groups as the count change nothing, another count shifts only the weights."""
+        groups = ("(function () { var r = Model.run(d, r0, {react: 0.2, yours: 1}), size = Model.GROUPS.map(function (g) { var t = 0;"
+                  "r.bins.forEach(function (b, k) { if (k >= g[0] && k <= g[1]) t += b.full + b.room; }); return t; });"
+                  "return [r, Model.counted(r, size), size, Model.counted(r, [0, 0, 0, 5, 5]), Model.counted(r, [700, 300, 0, 0, 0]), Model.counted(r, [0, 0, 0, 0, 0])]; })()")
+        for r in (rule(), rule(type="own", amount=1)):
+            plain, same, size, heavy, light, empty = js(groups, d=country("AT"), r0=r)
+            for key in ("full", "habits", "paid", "extra", "cardBefore", "costPerExtra", "months"):
+                self.assertAlmostEqual(plain[key], same[key], places=9)
+            self.assertLessEqual(abs(plain["perGroup"] - same["perGroup"]), 1)
+            self.assertGreater(heavy["cardBefore"], plain["cardBefore"])
+            self.assertLess(light["cardBefore"], 2)
+            self.assertIsNone(empty)
+        flat = js(groups, d=country("AT"), r0=rule())
+        self.assertAlmostEqual(flat[3]["habits"], 1.0, places=9)  # with more than 10 payments everyone has the full bonus of 1 euro
+        self.assertEqual(flat[4]["full"], 0)
+        self.assertAlmostEqual(flat[3]["full"], 1, places=9)
+
     def test_group_size_formula(self):
         o = js("Model.run(d, r, {react: 0.2, yours: 1})", d=country("AT"), r=rule())
         after = o["cardBefore"] + o["extra"]
@@ -185,27 +188,58 @@ class Page(unittest.TestCase):
 
     def test_first_screen_matches_the_model(self):
         full = js("Model.run(d, r, {react: 0.2, yours: 1})", d=country("AT"), r=rule())["full"]
-        self.assertIn(f"<h1 id=\"headline\">{round(100 * full)} of 100 customers in Austria", self.html)
+        self.assertIn(f"<h2 id=\"headline\">{round(100 * full)} of 100 customers in Austria", self.html)
+
+    def test_offers_match_the_model_and_the_text(self):
+        saved = json.loads((PUBLIC / "data" / "evidence.json").read_text())
+        self.assertEqual(saved, json.loads(json.dumps(evidence.results())))
+        goals = saved["goals"]
+        names = {"UniCredit with ZSE": "UniCredit", "BforBank Basic": "BforBank"}
+        middle = {k: round(100 * sorted(o[k] for o in goals)[len(goals) // 2]) for k in ("main", "second")}
+        banks, countries = {names.get(o["bank"], o["bank"]) for o in goals}, {o["country"] for o in goals}
+        self.assertEqual((len(goals), len(banks), len(countries)), (19, 17, 8))
+        for text in ("19 bank offers in eight euro countries", "What 17 banks ask for", f"{middle['main']} of 100 cardholders would meet the goal", f"{middle['second']} would."):
+            self.assertIn(text, self.html)
+        self.assertEqual([o["goal"] for o in goals], sorted((o["goal"] for o in goals), reverse=True))  # the table groups neighbours
+        self.assertTrue(all(o["main"] > 0.5 for o in goals))
+        for o in saved["flat"]:
+            self.assertIn(f"€{o['habits']:.2f}", self.html)
+            self.assertIn(o["url"], self.html)
+        for o in goals:
+            self.assertRegex(o["url"], r"^https?://")
+
+    def test_spread_text_matches_the_table(self):
+        rows = json.loads((PUBLIC / "data" / "evidence.json").read_text())["spread"]
+        swiss, all_habit, half = (round(sum(r[i] for r in rows[2:])) for i in (1, 2, 3))
+        for i in (1, 2, 3):
+            self.assertAlmostEqual(sum(r[i] for r in rows), 100, delta=0.3)
+        self.assertIn(f"In the study {swiss} of 100 made more than ten payments a month. My simulation says {all_habit}, and {half} if only half", self.html)
+        self.assertTrue(all_habit < swiss < half)
 
     def test_sentences_match_the_tables(self):
         """Runs app.js on a small stand-in for the page and compares what it writes with the model."""
-        files = {f"data/{n}.json": (PUBLIC / "data" / f"{n}.json").read_text() for n in ("index", "AT", "HR")}
+        files = {f"data/{n}.json": (PUBLIC / "data" / f"{n}.json").read_text() for n in ("index", "evidence", "AT", "HR", "ES")}
         code = (f"var files = {json.dumps(files)};\n" + (ROOT / "tests" / "page_stub.js").read_text() + (PUBLIC / "model.js").read_text()
                 + "".join(f"document.getElementById('{k}').value = '{v}';\n" for k, v in re.findall(r'<input id="(react|yours)"[^>]* value="(\d+)"', self.html))
                 + (PUBLIC / "app.js").read_text() + """
 var show = typeof console !== 'undefined' && console.log && typeof print === 'undefined' ? console.log : print, out = [];
 function wait(n) { return n ? Promise.resolve().then(function () { return wait(n - 1); }) : Promise.resolve(); }
-function take(name) { settle(); out.push({ name: name, headline: seen("headline"), rules: seen("rules"), says: seen("compare-says"), assumed: seen("assumptions") }); }
+function take(name) { settle(); out.push({ name: name, headline: seen("headline"), rules: seen("rules"), says: seen("compare-says"), assumed: seen("assumptions"), range: seen("range"), note: seen("preset-note"), offers: seen("offers") }); }
 wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(50); })
   .then(function () { take("croatia"); buttons[2].onclick(); return wait(50); })
   .then(function () { take("personal"); location.hash = "#country=HR&type=reach&amount=5&goal=8&size=0&place=5"; listeners.hashchange(); return wait(50); })
-  .then(function () { take("link"); out[3].place = document.getElementById("place").value; show(JSON.stringify(out)); });""")
-        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
-            f.write(code)
-        run = subprocess.run([shutil.which("node") or JSC, f.name], capture_output=True, text=True, timeout=100)
-        Path(f.name).unlink()
-        self.assertEqual(run.returncode, 0, run.stdout[-500:] + run.stderr[-500:])
-        views = {v["name"]: v for v in json.loads(run.stdout)}
+  .then(function () { take("link"); out[3].place = document.getElementById("place").value;
+    document.getElementById("offers").children[2].children[1].children[0].onclick(); return wait(50); })
+  .then(function () { take("offer"); location.hash = "#country=AT&type=reach&amount=1&goal=10&size=0&place=all&count=5-5-0-0-0"; listeners.hashchange(); return wait(50); })
+  .then(function () { take("count"); show(JSON.stringify(out)); });""")
+        views = {v["name"]: v for v in run_script(code)}
+        offer, count = views.pop("offer"), views.pop("count")
+        self.assertEqual(offer["headline"], "85 of 100 customers in Spain would earn this bonus without changing anything.")
+        table = {str(r[0]): r for r in offer["offers"]}
+        self.assertEqual(table["8"][3:], ["85", "39"])
+        self.assertIn("B100", offer["note"])
+        self.assertTrue(count["headline"].startswith("None of 100 customers of this bank"), count["headline"])
+        self.assertIn("bank\u2019s own count", count["range"])
         self.assertEqual(views.pop("link")["place"], "all")  # the form does not offer the sixth group, "other"
         self.assertEqual(len(re.findall(r'<option value="[0-4]"', self.html.split('id="place"')[1].split("</select>")[0])), 5)
         self.assertEqual(set(views), {"austria", "croatia", "personal"})
@@ -252,7 +286,7 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
 
     def test_no_personal_contact_data(self):
         text = "".join(p.read_text(errors="ignore") for p in ROOT.rglob("*") if p.is_file()
-                       and p.suffix in {".html", ".js", ".md", ".py", ".json", ".css", ".jsonc", ".txt"} and ".cache" not in p.parts)
+                       and p.suffix in {".html", ".js", ".md", ".py", ".json", ".css", ".jsonc", ".txt"} and not {".cache", ".venv"} & set(p.parts))
         self.assertNotRegex(text, r"[\w.]+@(gmx|gmail)|\+49[ \d]{6,}")
 
 

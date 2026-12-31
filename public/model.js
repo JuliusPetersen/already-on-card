@@ -10,6 +10,7 @@ var Model = (function () {
   var GOAL_FLOOR = 4; // smallest monthly goal for the own-month rule, as in the Mexican trial
   var WITHIN_REACH = 10; // assumption: nobody moves more than 10 payments in a month for a bonus
   var SWING = 0.3; // assumption: one person's months differ by about 30%, beyond pure chance
+  var GROUPS = [[0, 0], [1, 2], [3, 10], [11, 20], [21, Infinity]]; // customers by payments a month, as in Visa's debit paper
   var Z = 1.959964 + 0.841621; // 5% two-sided, 80% power
 
   function random(seed) {
@@ -117,7 +118,7 @@ var Model = (function () {
     var who = customers(data, share, n, options.seed || 7, options.alike, options.lasting || 1);
     var swing = options.swing === undefined ? SWING : options.swing;
     var rnd = random((options.seed || 7) + 1), swings = random((options.seed || 7) + 2);
-    var full = 0, before = 0, after = 0, extra = 0, sum = 0, squares = 0, bins = [];
+    var bins = [];
     for (var i = 0; i < n; i++) {
       var month = DAYS * all * who.pace[i];
       var onCard = poisson(month * who.habit[i], rnd()), other = poisson(month * (1 - who.habit[i]), rnd());
@@ -133,15 +134,23 @@ var Model = (function () {
       }
       var done = mine >= (rule.type === "each" ? rule.to : goal);
       var moved = uReact < guess.react ? needed(rule, mine, other, goal) : 0;
-      before += payout(rule, mine, goal);
-      after += payout(rule, mine + moved, goal);
-      extra += moved;
-      sum += mine + moved; squares += (mine + moved) * (mine + moved);
-      if (done) full++;
-      var bin = bins[mine] || (bins[mine] = { full: 0, room: 0, paid: 0 });
+      var bin = bins[mine] || (bins[mine] = { full: 0, room: 0, paid: 0, after: 0, extra: 0, squares: 0 });
       if (done) bin.full++; else bin.room++;
       bin.paid += payout(rule, mine, goal);
+      bin.after += payout(rule, mine + moved, goal);
+      bin.extra += moved;
+      bin.squares += (mine + moved) * (mine + moved);
     }
+    return summary(bins, n, v);
+  }
+
+  /* bins[k] holds the customers with k payments in a month without the bonus */
+  function summary(bins, n, v) {
+    var full = 0, before = 0, after = 0, extra = 0, sum = 0, squares = 0;
+    bins.forEach(function (b, k) {
+      full += b.full; before += b.paid; after += b.after; extra += b.extra; squares += b.squares;
+      sum += k * (b.full + b.room) + b.extra;
+    });
     var mean = sum / n, variance = squares / n - mean * mean, x = extra / n, paid = after / n;
     var earned = INTERCHANGE * v.ticket;
     return {
@@ -150,6 +159,23 @@ var Model = (function () {
       months: paid / x / earned, perGroup: x > 0 ? Math.ceil(2 * Z * Z * variance / (x * x)) : Infinity,
       bins: bins, n: n, volume: v
     };
+  }
+
+  function groupOf(k) { for (var g = 0; k > GROUPS[g][1]; g++); return g; }
+
+  /* The same result for a bank that has counted its own customers. `counted` is how many customers fall into
+     each of GROUPS, in any unit. Every simulated customer keeps the month they have, only their weight changes. */
+  function counted(r, count) {
+    var size = GROUPS.map(function () { return 0; });
+    r.bins.forEach(function (b, k) { size[groupOf(k)] += b.full + b.room; });
+    var known = count.reduce(function (t, c, g) { return t + (size[g] ? c : 0); }, 0);
+    if (!(known > 0)) return null;
+    var bins = [];
+    r.bins.forEach(function (b, k) {
+      var g = groupOf(k), w = count[g] / known * r.n / size[g], c = bins[k] = {};
+      for (var key in b) c[key] = b[key] * w;
+    });
+    return summary(bins, r.n, r.volume);
   }
 
   /* 90% range from the redrawn copies of the diaries. It holds survey chance only, not the assumptions. */
@@ -163,5 +189,5 @@ var Model = (function () {
     return [values[Math.floor(0.05 * (values.length - 1))], values[Math.ceil(0.95 * (values.length - 1))]];
   }
 
-  return { run: run, range: range, volume: volume, poisson: poisson, binomial: binomial, random: random, gamma: gamma, INTERCHANGE: INTERCHANGE, SWING: SWING };
+  return { run: run, counted: counted, range: range, GROUPS: GROUPS, volume: volume, poisson: poisson, binomial: binomial, random: random, gamma: gamma, INTERCHANGE: INTERCHANGE, SWING: SWING };
 })();

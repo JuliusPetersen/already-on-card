@@ -1,0 +1,265 @@
+{
+ "goals": [
+  {
+   "bank": "Monabanq",
+   "country": "FR",
+   "goal": 15,
+   "size": 0,
+   "amount": null,
+   "note": "Monabanq in France pays new clients €60 once for 30 card payments in the first two months.",
+   "url": "https://www.monabanq.com/fr/pratiq-plus-visa-classic.html",
+   "main": 0.7714,
+   "second": 0.1085
+  },
+  {
+   "bank": "Raiffeisenbank",
+   "country": "HR",
+   "goal": 10,
+   "size": 0,
+   "amount": 10,
+   "note": "Raiffeisenbank in Croatia pays new clients €10 a month for 10 outgoing payments, for up to five months. Transfers and direct debits count too. The campaign ran until 31 December 2026.",
+   "url": "https://www.rba.hr/en/individuals/products-and-services/accounds-and-cards/accounts/uvjeti-promotivne-akcije-10-eura-za-10-transakcija.html",
+   "main": 0.7809,
+   "second": 0.27485
+  },
+  {
+   "bank": "UniCredit",
+   "country": "SK",
+   "goal": 10,
+   "size": 0,
+   "amount": 10,
+   "note": "UniCredit Bank in Slovakia pays new clients €10 a month for 10 debit card payments, for up to ten months. The campaign ran until 31 December 2026.",
+   "url": "https://www.unicreditbank.sk/content/dam/cee2020-pws-sk/sk-dokumenty/KAMPANE/Podminky_Ucet_s_odmenou_100eur_SK.pdf",
+   "main": 0.7858,
+   "second": 0.266
+  },
+  {
+   "bank": "B100",
+   "country": "ES",
+   "goal": 8,
+   "size": 0,
+   "amount": null,
+   "note": "B100 in Spain pays 3.4% instead of 2.85% interest on a savings account for 8 card payments a month of €200 in total.",
+   "url": "https://b100.es/es/banco/cuentas/cuenta-online",
+   "main": 0.85485,
+   "second": 0.3909
+  },
+  {
+   "bank": "BforBank",
+   "country": "FR",
+   "goal": 5,
+   "size": 0,
+   "amount": null,
+   "note": "BforBank in France pays €80 once for 15 card payments in 90 days of €150 in total.",
+   "url": "https://www.bforbank.com/compte-bancaire",
+   "main": 0.98155,
+   "second": 0.71235
+  },
+  {
+   "bank": "ČSOB",
+   "country": "SK",
+   "goal": 5,
+   "size": 0,
+   "amount": 7,
+   "note": "ČSOB in Slovakia drops the €7 monthly account fee for 5 card payments. It also asks for 3 regular payments and €400 coming in.",
+   "url": "https://www.csob.sk/aktivny-ucet",
+   "main": 0.90855,
+   "second": 0.6136
+  },
+  {
+   "bank": "Beobank",
+   "country": "BE",
+   "goal": 5,
+   "size": 0,
+   "amount": 3.3,
+   "note": "Beobank in Belgium pays up to €40 a year for 5 debits a month and €1,250 coming in. Transfers count too. The bonus ends on 1 January 2027.",
+   "url": "http://www.beobank.be/fr/payer/comptes-courants/compte-plus.html",
+   "main": 0.985,
+   "second": 0.70875
+  },
+  {
+   "bank": "Artea",
+   "country": "LT",
+   "goal": 4,
+   "size": 0,
+   "amount": null,
+   "note": "Artea in Lithuania gives new cardholders eight more months without a plan fee for 15 card payments in the first four months.",
+   "url": "https://www.artea.lt/en/private/offer",
+   "main": 0.92345,
+   "second": 0.73765
+  },
+  {
+   "bank": "Sparkasse",
+   "country": "IT",
+   "goal": 4,
+   "size": 2,
+   "amount": null,
+   "note": "Sparkasse in northern Italy gave new clients aged 18 to 30 a €50 voucher for 10 card payments of €10 or more in 90 days. A salary on the account counted as well. The offer ended on 28 November 2026.",
+   "url": "https://www.sparkasse.it/landing/apri-conto-spark-promo",
+   "main": 0.9357,
+   "second": 0.61955
+  },
+  {
+   "bank": "mBank",
+   "country": "SK",
+   "goal": 3,
+   "size": 0,
+   "amount": 20,
+   "note": "mBank in Slovakia pays new clients €20 a month for 3 card payments, for up to five months. It was open until 20 December 2026.",
+   "url": "https://www.mbank.sk/pdf-web/akcie/ucet-zdarma-s-odmenou-az-100-eur_pravidla-september2026.pdf",
+   "main": 0.95215,
+   "second": 0.7801
+  },
+  {
+   "bank": "UniCredit with ZSE",
+   "country": "SK",
+   "goal": 3,
+   "size": 0,
+   "amount": 7.5,
+   "note": "UniCredit Bank in Slovakia pays new clients €7.50 a month for 3 card payments if they also pay their energy bill at ZSE from the account. The campaign ran until 31 December 2026.",
+   "url": "https://www.zse.sk/unicredit",
+   "main": 0.95215,
+   "second": 0.7801
+  },
+  {
+   "bank": "Revolut",
+   "country": "PT",
+   "goal": 3,
+   "size": 1,
+   "amount": null,
+   "note": "Revolut in Portugal pays new clients 4.5% interest for six months. After the first month this takes 3 card payments of €5 or more a month.",
+   "url": "https://www.revolut.com/pt-PT/instant-access-savings",
+   "main": 0.97865,
+   "second": 0.8074
+  },
+  {
+   "bank": "Fortuneo",
+   "country": "FR",
+   "goal": 2,
+   "size": 0,
+   "amount": null,
+   "note": "Fortuneo in France pays €80 once for 5 payments with a new Gold card in 90 days.",
+   "url": "https://www.fortuneo.fr/compte-bancaire",
+   "main": 0.9978,
+   "second": 0.9459
+  },
+  {
+   "bank": "CaixaBank",
+   "country": "ES",
+   "goal": 1,
+   "size": 0,
+   "amount": 20,
+   "note": "CaixaBank in Spain drops an account fee of €60 a quarter for clients with an income on the account and 3 card payments a quarter. Three direct debits count as well.",
+   "url": "https://www.caixabank.es/particular/cuentas-programa-dia-a-dia.html",
+   "main": 0.9921,
+   "second": 0.95135
+  },
+  {
+   "bank": "Ibercaja",
+   "country": "ES",
+   "goal": 1,
+   "size": 0,
+   "amount": 10,
+   "note": "Ibercaja in Spain drops an account fee of €10 a month and pays interest for 6 card payments in half a year. It also asks for a salary and 6 direct debits.",
+   "url": "https://www.ibercaja.es/particulares/cuentas-tarjetas/cuentas/cuenta-vamos",
+   "main": 0.9921,
+   "second": 0.95135
+  },
+  {
+   "bank": "Bankinter",
+   "country": "ES",
+   "goal": 1,
+   "size": 0,
+   "amount": null,
+   "note": "Bankinter in Spain pays interest on a salary account for 3 card payments a quarter. It also asks for a salary of €800 and 3 direct debits.",
+   "url": "https://www.bankinter.com/banca/cuentas-tarjetas/cuentas/cuenta-nomina",
+   "main": 0.9921,
+   "second": 0.95135
+  },
+  {
+   "bank": "Hello bank!",
+   "country": "FR",
+   "goal": 1,
+   "size": 0,
+   "amount": 6,
+   "note": "Hello bank! in France drops the €6 monthly fee for 1 card payment or withdrawal a month.",
+   "url": "https://www.hellobank.fr/fr/offre/compte-et-cartes/hello-one",
+   "main": 0.99955,
+   "second": 0.98615
+  },
+  {
+   "bank": "BforBank Basic",
+   "country": "FR",
+   "goal": 1,
+   "size": 0,
+   "amount": 2,
+   "note": "BforBank in France drops a €2 monthly card fee for 1 card payment or withdrawal a month.",
+   "url": "https://www.bforbank.com/compte-bancaire",
+   "main": 0.99955,
+   "second": 0.98615
+  },
+  {
+   "bank": "BoursoBank",
+   "country": "FR",
+   "goal": 1,
+   "size": 0,
+   "amount": 9,
+   "note": "BoursoBank in France drops a €9 monthly fee for its Ultim card for 1 card payment a month.",
+   "url": "https://www.boursobank.com/banque/compte-bancaire",
+   "main": 0.99955,
+   "second": 0.98615
+  }
+ ],
+ "flat": [
+  {
+   "bank": "Raiffeisen",
+   "country": "AT",
+   "url": "https://www.raiffeisen.at/noew/rlb/de/privatkunden/aktionen/joe-kooperation.html",
+   "habits": 0.76
+  },
+  {
+   "bank": "PTSB",
+   "country": "IE",
+   "url": "https://www.ptsb.ie/everyday-banking/current-accounts/current-account",
+   "habits": 1.34
+  },
+  {
+   "bank": "Keytrade Bank",
+   "country": "BE",
+   "url": "https://www.keytradebank.be/nl/voorwaarden-5-cent-per-verrichting",
+   "habits": 1.21
+  }
+ ],
+ "spread": [
+  [
+   "1 to 5",
+   10.8,
+   19.4,
+   9.3
+  ],
+  [
+   "6 to 10",
+   18.9,
+   17.8,
+   18.8
+  ],
+  [
+   "11 to 20",
+   33.0,
+   27.5,
+   38.8
+  ],
+  [
+   "21 to 50",
+   34.0,
+   31.9,
+   32.4
+  ],
+  [
+   "more than 50",
+   3.2,
+   3.4,
+   0.7
+  ]
+ ]
+}
