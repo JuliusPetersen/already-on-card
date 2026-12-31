@@ -81,7 +81,9 @@ select:hover, input[type="number"]:hover { background: var(--stock); }
 .fits { max-width: 44em; margin-bottom: 20px; }
 .fits th:nth-child(n+2), .fits td { width: 24%; padding-right: 12px; }
 .fits small { display: block; font-weight: 400; font-size: .87rem; line-height: 1.35; }
-.fits .pick { font-weight: 600; box-shadow: inset 0 0 0 2px var(--won); border-radius: 4px; }
+.fits td { font-weight: 600; padding-top: 7px; padding-bottom: 7px; }
+.fits td small { color: var(--soft); }
+.fits .pick { box-shadow: inset 0 0 0 2px var(--won); border-radius: 4px; }
 .field { padding-top: 18px; }
 .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 26px; padding: 0; margin: 0 0 6px; }
 .legend li { display: flex; align-items: center; gap: 8px; }
@@ -160,6 +162,9 @@ summary { cursor: pointer; font-weight: 500; padding: 10px 0; }
   .answer { padding: 26px 0 22px; }
   .result h2 { min-height: 3.15em; }
   .offers .track { display: none; }
+  .fits { table-layout: fixed; font-size: .93rem; }
+  .fits th:nth-child(n+2), .fits td { padding-right: 7px; }
+  .fits thead small { font-size: .8rem; }
   .offers button { min-height: 44px; }
   .offers table { font-size: .93rem; }
   .offers thead th:nth-child(1) { width: 3.6em; }

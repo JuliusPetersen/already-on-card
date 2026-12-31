@@ -1,18 +1,21 @@
 # Already on card
 
-Most people already pay by card more often than these banks ask. I looked up 19 offers from 17 banks in eight euro countries that ask for a number of card payments. Ten of them ask for three a month or fewer. In the middle of the list, 98 of 100 cardholders already pay by card that often. If the card gets only 30 of 100 card payments, the middle value is 78.
+Most people already pay by card more often than these banks ask. In December 2026 I looked up 19 offers from 17 banks in eight euro countries that ask for a number of card payments. Ten of them ask for three a month or fewer. In the middle of the list, 98 of 100 cardholders already pay by card that often. If the card gets only 30 of 100 card payments, the middle value is 78.
 
-So the goal has to fit how the card is used. This is my estimate for Germany, as customers of 100 who are already there before anyone changes.
+So the goal has to fit how the customer uses the card. A good goal has few customers who are already there and many who could still reach it. This is my estimate for Germany. The first number is how many of 100 customers could reach the goal with up to five more card payments a month. The number in brackets is how many are already there.
 
-| Goal a month | Quiet card, 10 of 100 card payments | Second card, 30 of 100 | Main card, all |
+| Goal a month | Quiet card, gets 10 of 100 card payments | Second card, gets 30 of 100 | Main card, gets all |
 |---|---|---|---|
-| 3 payments | **20** | 63 | 91 |
-| 5 payments | 5 | 40 | 84 |
-| 10 payments | fewer than 1 | **8** | 62 |
-| 15 payments | 0 | 1 | 42 |
-| 30% above the own usual month | 7 | 20 | **22** |
+| 3 payments | 80 (20) | 37 (63) | 8 (91) |
+| 5 payments | **95** (5) | 60 (40) | 16 (84) |
+| 10 payments | 4 (fewer than 1) | 31 (8) | 19 (62) |
+| 15 payments | fewer than 1 (0) | 7 (1) | 17 (42) |
+| 20 payments | 0 (0) | 1 (fewer than 1) | 12 (26) |
+| 30% above the own usual month | 91 (7) | **65** (20) | **30** (22) |
 
-Bold is the lowest goal that fewer than 30 of 100 already meet. The page shows the table for all 19 countries, and the pattern is the same in each. Germany is where the middle column matters, because 90 of 100 people with a current account have a girocard and 25 have a Visa Debit card.
+Bold is the goal within reach of most customers. On a main card a single goal misses most customers, because a low one pays for habits and a high one is out of reach. In all 19 countries the personal goal is within reach of more main card customers than any single goal from 1 to 40. If people differ only half as much as in the diaries, this holds in 11 countries, Germany among them. In the other eight one goal of 21 to 31 payments has at least as many customers within reach, but 43 or more of 100 are already there. Within reach does not mean that people will do it.
+
+In Germany the middle column matters, because 90 of 100 people with a current account have a girocard and 25 have a Visa Debit card.
 
 You can also test any other card bonus. The page uses public payment diaries from 18 countries and an estimate for Germany, so a consultant or card manager can use it before a bank shares data. A card network sees the payments on its own cards. The diaries also show the cash payments in shops that take cards. Once the bank has counted its customers, its own five numbers replace the diaries.
 
@@ -38,7 +41,7 @@ Before anyone changes a habit, that rule costs the bank about €0.76 per custom
 2. `pipeline/build_data.py` counts these payments per person and day for each country, shop type and amount. It fits two numbers for how much people differ, one for how often they pay and one for how often they choose the card. Then it repeats everything on 40 redrawn copies of the diaries for the survey range.
 3. `pipeline/germany.py` adds the estimate for Germany. How often people pay in each kind of shop comes from the Bundesbank's report for 2025. How payments spread over amounts and people comes from Austria, and the other 17 countries show how much that matters.
 4. `public/model.js` draws 20,000 customers in the browser, gives each one a month, and applies the bonus with and without a reaction.
-5. `pipeline/evidence.py` holds the 19 offers with links, runs them through the same model, works out which goal fits which card, and compares the spread between customers with Swiss card data.
+5. `pipeline/evidence.py` holds the 19 offers with links, runs them through the same model, works out who could still reach which goal, and compares the spread between customers with Swiss card data.
 
 There is no server and no tracking. A bank's own count stays in the browser unless you copy a link.
 
@@ -50,7 +53,9 @@ The first model let customers move payments that earned them nothing, which made
 
 ## Decisions
 
-- **The goal follows the use of the card.** Every offer is shown for a main card and for a card that gets only 30 of 100 card payments. The table that matches goals and cards counts only who is already there, because that needs no guess about reactions. The limit of 30 of 100 is my choice.
+- **The goal follows the use of the card.** Every offer is shown for a main card and for a card that gets only 30 of 100 card payments. The table that matches goals and cards needs no guess about how many people react. That five more payments are within reach is my assumption. With three, seven or ten the personal goal still wins on a main card.
+- **Real offers get no cost figures.** They have conditions the model does not know, such as a salary on the account or a new contract. For them the page only says how many people already make that many card payments.
+- **Everybody uses the card to the same degree.** In a real portfolio some use it for everything and others never. If 30 of 100 German customers used it for everything and the others never, 19 would already make ten payments a month and not 8. So customers have to be sorted first.
 - **One day is not a month.** Everything that makes two payments on the same day alike counts as a lasting habit. That makes customers look as different as the diaries allow. The page also shows the result if only half of that is habit, and the opposite case, in which all customers behave alike.
 - **The reaction is a slider, not a forecast.** The default is 20 of 100 customers among those who can still earn more. For the Austrian rule that means 3.3% more card payments. Next to it stand two field results. The trial in Mexico used goals above the own usual level, but only for customers who used their debit card little. The pilot in the US asked for ten payments a month.
 - **Rules are compared at the same maximum payout per customer**, and first by what they cost before anyone reacts, because that part needs no guess. A goal that is harder to reach always looks better there, so the table also shows the new payments each rule brings under the same assumed reaction.

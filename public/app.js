@@ -4,16 +4,16 @@
   var SVG = "http://www.w3.org/2000/svg";
   var MAX_GOAL = 40;
   var EXAMPLES = {
-    austria: { country: "AT", type: "each", amount: 0.1, from: 1, to: 10, size: 2, place: "all",
+    austria: { country: "AT", type: "each", amount: 0.1, from: 1, to: 10, size: 2, place: "all", react: 20, yours: 100,
       note: "A bank in Vienna and Lower Austria pays this in loyalty points, as of December 2026. The real rule counts only its own debit card, includes online payments and needs a sign-up. It may also serve other aims." },
-    croatia: { country: "HR", type: "reach", amount: 10, goal: 10, size: 0, place: "all",
-      note: "A Croatian bank ran this for new clients from August to December 2026, so it was mainly there to win clients. It also counted other outgoing payments, which the diaries leave out." },
-    personal: { type: "own", amount: 1, plus: 30, size: 2, place: "all",
+    second: { country: "DE", type: "reach", amount: 1, goal: 10, size: 0, place: "all", react: 20, yours: 30,
+      note: "A made-up rule for a card that sits next to a girocard. Every customer makes 30 of 100 card payments with it." },
+    personal: { type: "own", amount: 1, plus: 30, size: 2, place: "all", react: 20, yours: 100,
       note: "The goal is 30% above the average of the customer\u2019s own last three months, and at least four payments. A bank in Mexico tested goals like this on customers who used their debit card little." }
   };
   var SEGMENTS = ["none", "1 to 2", "3 to 10", "11 to 20", "more than 20"];
   var COUNT = /^\d+(\.\d+)?(-\d+(\.\d+)?){4}$/;
-  var index, evidence, data = {}, state = null, counting = false, rangeTimer = 0, speechTimer = 0, request = 0, heldScale = 0, shown = null;
+  var index, evidence, data = {}, state = null, counting = false, offered = false, rangeTimer = 0, speechTimer = 0, request = 0, heldScale = 0, shown = null;
 
   var whole = function (x) { return Math.round(x).toLocaleString("en-GB"); };
   var hundred = function (x) { return x > 0 && x < 0.005 ? "fewer than 1" : x < 1 && x > 0.995 ? "more than 99" : whole(100 * x); };
@@ -274,9 +274,11 @@
     document.querySelectorAll(".field, .money, .compare").forEach(function (e) { e.hidden = !r; });
     if (!r) return say("The diaries have none of these payments.", "Choose another shop type or a smaller amount.");
     var unpaid = !(r.paid > 0); // nobody gets anything, with or without a reaction
-    document.querySelector(".money").hidden = unpaid;
+    document.querySelector(".money").hidden = unpaid || offered;
+    document.querySelector(".compare").hidden = offered; // a bank's offer has conditions the model does not know, so no costs
     var count = r.full ? hundred(r.full) : "none";
     var headline = count[0].toUpperCase() + count.slice(1) + " of 100 customers " + (s.count ? "of this bank" : "in " + home(s).name) + " would earn " + (s.type === "each" ? "the full" : "this") + " bonus without changing anything.";
+    if (offered) headline = count[0].toUpperCase() + count.slice(1) + " of 100 cardholders in " + home(s).name + " already make " + s.goal + " card payment" + (s.goal > 1 ? "s" : "") + " a month.";
     var base = s.count ? "This uses the bank\u2019s own count. Inside each group the payments are spread as in the diaries." : s.yours === 100 ? "This assumes that customers use only this bank\u2019s card." : "This assumes that " + s.yours + " of 100 card payments are made with this bank\u2019s card.";
     say(headline, unpaid ? "Nobody comes close enough to this goal, even with the bonus. Try a smaller goal." : base);
     drawField(r, s); drawSegments(r); warnings(r, s);
@@ -309,6 +311,7 @@
       $("preset-note").textContent = "";
       document.querySelectorAll("[data-preset]").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
     }
+    if (!keepNote) offered = false;
     var mine = ++request; // a slow file must not overwrite a newer choice
     return load(s.country).then(function () { if (mine === request) { state = s; draw(); } }).catch(function () { if (mine === request) failed(); });
   }
@@ -325,6 +328,7 @@
     var shared = fromLink();
     setCount(shared && shared.count);
     if (!shared) return preset("austria");
+    offered = false;
     write(shared); write(read()); changed();
   }
 
@@ -351,13 +355,18 @@
     }));
   }
 
-  /* which goal fits which card: the frame marks the lowest goal that fewer than 30 of 100 already meet */
+  /* which goal fits which card: the frame marks the goal that most customers could still reach */
   function drawFits() {
     var fits = evidence.fits, c = fits.countries[$("fits-country").value], names = fits.goals.map(function (g) { return g + " payments"; }).concat("30% above the own usual month");
-    var pick = c.average.map(function (_, use) { return c.there.findIndex(function (x) { return x[use] < 0.3; }); });
+    var pick = c.average.map(function (_, use) { return c.can.reduce(function (best, x, i) { return x[use] > c.can[best][use] ? i : best; }, 0); });
     $("fits").replaceChildren.apply($("fits"), names.map(function (name, i) {
-      var tr = row([name].concat(c.there[i].map(hundred)));
-      pick.forEach(function (p, use) { if (p === i) tr.children[use + 1].className = "pick"; });
+      var tr = row([name].concat(c.can[i].map(hundred)));
+      pick.forEach(function (p, use) {
+        var note = document.createElement("small");
+        note.textContent = hundred(c.there[i][use]) + " there";
+        tr.children[use + 1].appendChild(note);
+        if (p === i) tr.children[use + 1].className = "pick";
+      });
       return tr;
     }));
     c.average.forEach(function (x, use) { $("fits-" + use).textContent = "about " + whole(x) + " a month"; });
@@ -388,13 +397,15 @@
 
   function tryOffer(o) {
     setCount(null);
-    write({ country: o.country, type: "reach", amount: o.amount || 1, goal: o.goal, size: o.size, place: "all" });
-    $("preset-note").textContent = o.note + (o.amount ? "" : " That is not a monthly amount, so the \u20ac1 above is only a placeholder.");
+    write({ country: o.country, type: "reach", amount: o.amount || 1, goal: o.goal, size: o.size, place: "all", yours: 100 });
+    offered = true;
+    $("preset-note").textContent = o.note + (o.amount ? "" : " That is not a monthly amount, so the \u20ac1 above is only a placeholder.") + " The page counts only the payments and no other condition, so it leaves out what the offer costs.";
     changed(true).then(function () { $("bonus").scrollIntoView(); });
     document.querySelectorAll("[data-preset]").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
   }
 
   function preset(name) {
+    offered = false;
     setCount(null);
     write(EXAMPLES[name]);
     $("preset-note").textContent = EXAMPLES[name].note;

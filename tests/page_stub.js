@@ -9,7 +9,7 @@ function node() {
   return new Proxy(own, { get: function (o, k) { return k in o ? o[k] : k === Symbol.toPrimitive ? undefined : function () { return node(); }; } });
 }
 var types = ["each", "reach", "own"].map(function (t) { var n = node(); n.value = t; return n; });
-var buttons = ["austria", "croatia", "personal"].map(function (p) { var n = node(); n.dataset.preset = p; return n; });
+var buttons = ["austria", "second", "personal"].map(function (p) { var n = node(); n.dataset.preset = p; return n; });
 var document = {
   getElementById: function (id) { return nodes[id] || (nodes[id] = node()); },
   createElement: node, createElementNS: node, addEventListener: function () {},

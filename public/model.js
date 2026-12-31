@@ -97,11 +97,11 @@ var Model = (function () {
   }
 
   /* Payments a customer has to move to earn all they can. 0 means there is no reason to change. */
-  function needed(rule, mine, other, goal) {
+  function needed(rule, mine, other, goal, most) {
     var gap = (rule.type === "each" ? rule.to : goal) - mine;
     if (gap <= 0) return 0;
-    if (rule.type !== "each") return gap <= Math.min(other, WITHIN_REACH) ? gap : 0;
-    var move = Math.min(gap, other, WITHIN_REACH);
+    if (rule.type !== "each") return gap <= Math.min(other, most) ? gap : 0;
+    var move = Math.min(gap, other, most);
     return mine + move >= rule.from ? move : 0;
   }
 
@@ -109,7 +109,8 @@ var Model = (function () {
      guess: {react: share of customers who do what the bonus asks, among those who can still earn more,
              yours: share of card payments made with your card}
      options: {n, seed, swing, alike: everybody has the same habits, less: share of cash payments that became card payments,
-               lasting: share of the measured differences between people that is habit and not just that one diary day} */
+               lasting: share of the measured differences between people that is habit and not just that one diary day,
+               most: the most payments anybody moves in a month} */
   function run(data, rule, guess, options) {
     options = options || {};
     var n = options.n || 20000, v = volume(data, rule), all = v.card + v.cash;
@@ -133,7 +134,7 @@ var Model = (function () {
         goal = Math.max(GOAL_FLOOR, Math.ceil(usual * (1 + rule.plus) - 1e-9));
       }
       var done = mine >= (rule.type === "each" ? rule.to : goal);
-      var moved = uReact < guess.react ? needed(rule, mine, other, goal) : 0;
+      var moved = uReact < guess.react ? needed(rule, mine, other, goal, options.most || WITHIN_REACH) : 0;
       var bin = bins[mine] || (bins[mine] = { full: 0, room: 0, paid: 0, after: 0, extra: 0, squares: 0 });
       if (done) bin.full++; else bin.room++;
       bin.paid += payout(rule, mine, goal);
