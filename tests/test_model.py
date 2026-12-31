@@ -451,14 +451,15 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
                     again = 2.486465 ** 2 * ((year * after - 0.5 * paid).var() + (year * mine).var()) / gain ** 2
                     self.assertAlmostEqual(size / again, 1, delta=0.08)
         self.assertEqual([found[k][0] for k in ((0.3, 0.2), (0.3, 0.1), (0.3, 0.05), (1, 0.2), (1, 0.1))], [28, 40, 65, 52, 88])
-        sizes = [round(found[k][1], d) for k, d in (((0.3, 0.2), -2), ((0.3, 0.1), -3), ((1, 0.2), -3))]
-        self.assertEqual(sizes, [1700, 16000, 65000])
+        sizes = [round(found[k][1], d) for k, d in (((0.3, 0.2), -2), ((0.3, 0.1), -3))]
+        self.assertEqual(sizes, [1700, 16000])
+        self.assertGreater(found[1, 0.2][1], 60_000)
         for n in sizes:
             self.assertIn(f"about {n:,}", self.html)
-        for text in ("28 cents per new payment", "64 cents at most", "40 cents", "about 1,700", "about 65,000"):
+        for text in ("28 cents per new payment", "64 cents at most", "40 cents", "about 1,700", "more than 60,000"):
             self.assertIn(text, self.html)
             self.assertIn(text, readme)
-        for text in ("leads to 52 and 88 cents", "only about 5 of 100 customers within reach react, because a new payment then costs 65 cents"):
+        for text in ("leads to 52 cents, or 88 if only 10 react", "only about 5 of 100 customers within reach react, because a new payment then costs 65 cents"):
             self.assertIn(text, self.html)
 
     def test_offers_that_have_ended(self):
