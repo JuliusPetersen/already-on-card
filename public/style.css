@@ -76,6 +76,7 @@ select:hover, input[type="number"]:hover { background: var(--stock); }
 .warn { margin: 0; padding-left: 14px; border-left: 4px solid var(--stamp); }
 
 .money, .compare { padding-top: 46px; }
+.advice { padding: 0 0 40px; }
 .field { padding-top: 18px; }
 .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 26px; padding: 0; margin: 0 0 6px; }
 .legend li { display: flex; align-items: center; gap: 8px; }

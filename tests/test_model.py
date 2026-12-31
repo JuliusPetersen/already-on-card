@@ -17,6 +17,7 @@ PUBLIC = ROOT / "public"
 sys.path.insert(0, str(ROOT / "pipeline"))
 from browser_model import js, run_script  # noqa: E402
 import evidence  # noqa: E402
+import germany  # noqa: E402
 
 INDEX = json.loads((PUBLIC / "data" / "index.json").read_text())
 ALL = [True] * len(INDEX["places"])
@@ -198,13 +199,10 @@ class Page(unittest.TestCase):
         middle = {k: round(100 * sorted(o[k] for o in goals)[len(goals) // 2]) for k in ("main", "second")}
         banks, countries = {names.get(o["bank"], o["bank"]) for o in goals}, {o["country"] for o in goals}
         self.assertEqual((len(goals), len(banks), len(countries)), (19, 17, 8))
-        for text in ("19 bank offers in eight euro countries", "What 17 banks ask for", f"{middle['main']} of 100 cardholders would meet the goal", f"{middle['second']} would."):
+        for text in ("19 bank offers in eight euro countries", "What 17 banks ask for", f"{middle['main']} of 100 cardholders already pay by card that often", f"the middle value is {middle['second']}."):
             self.assertIn(text, self.html)
         self.assertEqual([o["goal"] for o in goals], sorted((o["goal"] for o in goals), reverse=True))  # the table groups neighbours
         self.assertTrue(all(o["main"] > 0.5 for o in goals))
-        for o in saved["flat"]:
-            self.assertIn(f"€{o['habits']:.2f}", self.html)
-            self.assertIn(o["url"], self.html)
         for o in goals:
             self.assertRegex(o["url"], r"^https?://")
 
@@ -218,22 +216,28 @@ class Page(unittest.TestCase):
 
     def test_sentences_match_the_tables(self):
         """Runs app.js on a small stand-in for the page and compares what it writes with the model."""
-        files = {f"data/{n}.json": (PUBLIC / "data" / f"{n}.json").read_text() for n in ("index", "evidence", "AT", "HR", "ES")}
+        files = {f"data/{n}.json": (PUBLIC / "data" / f"{n}.json").read_text() for n in ("index", "evidence", "AT", "HR", "ES", "DE")}
         code = (f"var files = {json.dumps(files)};\n" + (ROOT / "tests" / "page_stub.js").read_text() + (PUBLIC / "model.js").read_text()
                 + "".join(f"document.getElementById('{k}').value = '{v}';\n" for k, v in re.findall(r'<input id="(react|yours)"[^>]* value="(\d+)"', self.html))
                 + (PUBLIC / "app.js").read_text() + """
 var show = typeof console !== 'undefined' && console.log && typeof print === 'undefined' ? console.log : print, out = [];
 function wait(n) { return n ? Promise.resolve().then(function () { return wait(n - 1); }) : Promise.resolve(); }
-function take(name) { settle(); out.push({ name: name, headline: seen("headline"), rules: seen("rules"), says: seen("compare-says"), assumed: seen("assumptions"), range: seen("range"), note: seen("preset-note"), offers: seen("offers") }); }
+function take(name) { settle(); out.push({ name: name, headline: seen("headline"), rules: seen("rules"), says: seen("compare-says"), assumed: seen("assumptions"), range: seen("range"), note: seen("preset-note"), offers: seen("offers"), warn: seen("warn") }); }
 wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(50); })
   .then(function () { take("croatia"); buttons[2].onclick(); return wait(50); })
   .then(function () { take("personal"); location.hash = "#country=HR&type=reach&amount=5&goal=8&size=0&place=5"; listeners.hashchange(); return wait(50); })
   .then(function () { take("link"); out[3].place = document.getElementById("place").value;
     document.getElementById("offers").children[2].children[1].children[0].onclick(); return wait(50); })
   .then(function () { take("offer"); location.hash = "#country=AT&type=reach&amount=1&goal=10&size=0&place=all&count=5-5-0-0-0"; listeners.hashchange(); return wait(50); })
-  .then(function () { take("count"); show(JSON.stringify(out)); });""")
+  .then(function () { take("count"); location.hash = "#country=DE&type=reach&amount=1&goal=5&size=0&place=all"; listeners.hashchange(); return wait(50); })
+  .then(function () { take("germany"); show(JSON.stringify(out)); });""")
         views = {v["name"]: v for v in run_script(code)}
-        offer, count = views.pop("offer"), views.pop("count")
+        offer, count, german = views.pop("offer"), views.pop("count"), views.pop("germany")
+        already = german["headline"].split()[0]
+        self.assertEqual(german["headline"], f"{already} of 100 customers in Germany would earn this bonus without changing anything.")
+        self.assertIn(f"my estimate for Germany is that {already} of 100 cardholders make them already", self.html)
+        self.assertIn("is an estimate", german["warn"])
+        self.assertIn("one of the other 17 countries", german["range"])
         self.assertEqual(offer["headline"], "85 of 100 customers in Spain would earn this bonus without changing anything.")
         table = {str(r[0]): r for r in offer["offers"]}
         self.assertEqual(table["8"][3:], ["85", "39"])
@@ -247,12 +251,32 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
             current, personal = v["rules"][0], [r for r in v["rules"] if "above" in r[0]][-1]
             self.assertTrue(v["headline"].startswith(current[1]), v["headline"])
             self.assertEqual(v["assumed"][0][1], current[1])
-            quoted = re.search(r"Habits alone cost €([\d.]+) .* and €([\d.]+) under a personal goal", v["says"])
+            quoted = re.search(r"this bonus costs €([\d.]+) per customer and a personal goal €([\d.]+)\.", v["says"])
             if name == "personal":
                 self.assertIsNone(quoted, "a personal goal is not compared with itself")
             else:
                 self.assertEqual(["€" + x for x in quoted.groups()], [current[2], personal[2]])
         self.assertEqual(views["austria"]["rules"][0][1:], ["58", "€0.76", "48", "€1.68"])
+
+    def test_estimate_for_germany(self):
+        """Its payments add up to the Bundesbank's totals, and the saved file is the one the code makes."""
+        codes = [c for c in INDEX["countries"] if c != "DE"]
+        saved = country("DE")
+        self.assertEqual(saved, json.loads(json.dumps(germany.results(codes, INDEX["places"]))))
+        self.assertEqual(len(saved["copies"]), 17)
+        card, cash = (sum(v[i] for v in germany.per_day().values()) for i in (0, 1))
+        for x in [saved] + saved["copies"]:
+            self.assertAlmostEqual(np.sum(x["card"]), card, places=3)
+            self.assertAlmostEqual(np.sum(x["cash"]), cash, places=3)
+        # Table 4.2.1 as a second way to the same number. It also holds cards used online and phones used between people.
+        rough = 18497 * (0.262 - 0.005 + 0.047 + 0.102) / germany.DAYS
+        self.assertTrue(0.92 < card / rough < 1)
+        self.assertTrue(0.7 < INDEX["germany"]["diary"] / INDEX["germany"]["official"] < 1)
+
+    def test_austrian_example_in_the_text(self):
+        flat, own = js("[a, b].map(function (r) { return Model.run(d, r, {react: 0.2, yours: 1}); })", d=country("AT"), a=rule(), b=rule(type="own", amount=1))
+        self.assertIn(f"{round(100 * own['extra'])} instead of {round(100 * flat['extra'])} per 100 customers", self.html)
+        self.assertIn(f"{round(own['months'])} months under the personal goal and {round(flat['months'])} months under the flat bonus", self.html)
 
     def test_numbers_in_the_letter_and_readme(self):
         """Bonus before anyone changes, and which part of it goes to people with 1 to 2 and with more than 10 payments."""
@@ -269,7 +293,7 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
         first = json.loads((ROOT / "data" / "first_idea.json").read_text())
         self.assertGreater(first["fallVsCashLevel"], first["fallVsTarget"])
         self.assertLess(abs(first["targetOnceLevelIsKnown"]), 0.25)
-        self.assertEqual(len(INDEX["countries"]), 18)
+        self.assertEqual(sum(1 for c in INDEX["countries"].values() if not c.get("estimate")), 18)
         self.assertIn("18 countries", self.html)
         self.assertEqual(round(100 * (1469.0 / 1351.5 - 1), 1), 8.7)
         self.assertIn("8.7%", self.html)

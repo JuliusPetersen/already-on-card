@@ -9,7 +9,7 @@
     croatia: { country: "HR", type: "reach", amount: 10, goal: 10, size: 0, place: "all",
       note: "A Croatian bank ran this for new clients from August to December 2026, so it was mainly there to win clients. It also counted other outgoing payments, which the diaries leave out." },
     personal: { type: "own", amount: 1, plus: 30, size: 2, place: "all",
-      note: "The goal is 30% above the average of the customer\u2019s own last three months, and at least four payments. A bank in Mexico tested goals like this." }
+      note: "The goal is 30% above the average of the customer\u2019s own last three months, and at least four payments. A bank in Mexico tested goals like this on customers who used their debit card little." }
   };
   var SEGMENTS = ["none", "1 to 2", "3 to 10", "11 to 20", "more than 20"];
   var COUNT = /^\d+(\.\d+)?(-\d+(\.\d+)?){4}$/;
@@ -93,6 +93,7 @@
     return s;
   }
 
+  function home(s) { return index.countries[s.country]; }
   function goalOf(s) { return s.type === "each" ? s.to : s.type === "reach" ? s.goal : null; }
 
   function describe(s) {
@@ -141,7 +142,7 @@
     for (i = 0; i <= last; i += 5) el("text", { x: (i + 0.5) * step, y: floor + 17, "text-anchor": "middle" }, svg, i === last ? i + "+" : i);
     el("text", { x: 0, y: floor + 37 }, svg, "Payments that count, in a month without the bonus");
     if (goal) drawGoal(svg, s, goal, step, floor, width, hadFocus, last);
-    $("caption").textContent = people + " simulated customers, " + (s.count ? "weighted by the bank\u2019s own count" : "drawn from the diaries of " + whole(index.countries[s.country].people) + " cardholders in " + index.countries[s.country].name) + "."
+    $("caption").textContent = people + " simulated customers, " + (s.count ? "weighted by the bank\u2019s own count" : home(s).estimate ? "made from the Bundesbank\u2019s results for " + home(s).name + " and the differences between people in Austria" : "drawn from the diaries of " + whole(home(s).people) + " cardholders in " + home(s).name) + "."
       + (goal ? " Drag the line to move the goal." : " Each customer has a personal goal, so there is no single line.");
   }
 
@@ -206,7 +207,7 @@
     $("habits").textContent = "Before anyone changes a habit, this bonus costs the bank " + euro(r.habits) + " per customer a month.";
     $("react-out").textContent = s.react + " of 100";
     $("yours-out").textContent = s.yours + " of 100";
-    $("react-help").textContent = "Among those who can still earn more. This setting means " + (lift < 10 ? lift.toFixed(1) : whole(lift)) + "% more payments on your card. A field trial in Mexico with goals above each customer\u2019s own usual level measured 0 to 5%. A pilot at a US bank that asked for ten payments a month measured 19 to 20%.";
+    $("react-help").textContent = "Among those who can still earn more. This setting means " + (lift < 10 ? lift.toFixed(1) : whole(lift)) + "% more payments on your card. A field trial in Mexico with goals above each customer\u2019s own usual level measured 0 to 5% among people who used their debit card little. A pilot at a US bank that asked for ten payments a month measured 19 to 20%.";
     $("says").textContent = "With this reaction, \u20ac" + old + " of every \u20ac100 paid out goes to " + (each ? "payments that were on the card anyway." : "customers who would have earned the bonus anyway.");
     var bar = $("bar"), labels = $("bar-labels");
     bar.textContent = labels.textContent = "";
@@ -239,7 +240,7 @@
     var own = list.filter(function (o) { return o.s.type === "own"; }).pop(), cost = function (x) { return x.habits; }, says = "";
     if (s.type !== "own") {
       var here = span(assumed, cost), there = span([["", own.r]].concat(variants(own.s)), cost);
-      says = "Habits alone cost " + euro(r.habits) + " per customer under this bonus and " + euro(own.r.habits) + " under a personal goal. With the other assumptions above it is "
+      says = "Before anyone changes, this bonus costs " + euro(r.habits) + " per customer and a personal goal " + euro(own.r.habits) + ". With the other assumptions above it is "
         + euro(here[0]) + " to " + euro(here[1]) + " against " + euro(there[0]) + " to " + euro(there[1]) + ". ";
     }
     $("compare-says").textContent = "All numbers are for one month, and every rule pays a customer " + short(most) + " at most. The first two columns need no guess about reactions. They always look better for a goal that is harder to reach, so read them together with the new payments. "
@@ -253,9 +254,10 @@
   }
 
   function warnings(r, s) {
-    var list = [], c = index.check.rows.find(function (x) { return x.code === s.country; }), ratio = c.diary / c.official;
+    var list = [], c = index.check.rows.find(function (x) { return x.code === s.country; }), ratio = c && c.diary / c.official;
     if (r.volume.payments < 100) list.push("Only " + r.volume.payments + " diary payments stand behind this choice. Treat the result as a rough guess.");
-    if (!c.used) list.push("I could not check " + c.name + ", because its official count includes cards that are used in other countries.");
+    if (!c) list.push(home(s).name + " is an estimate. How often people pay comes from the Bundesbank\u2019s report for 2025, how much they differ comes from Austria.");
+    else if (!c.used) list.push("I could not check " + c.name + ", because its official count includes cards that are used in other countries.");
     else if (ratio < 0.7 || ratio > 1.2) list.push("In " + c.name + " the diaries show " + whole(c.diary) + " card payments per person and month, official statistics " + whole(c.official) + ". Trust these results less.");
     $("warn").hidden = !list.length;
     $("warn").textContent = list.join(" ");
@@ -273,7 +275,7 @@
     var unpaid = !(r.paid > 0); // nobody gets anything, with or without a reaction
     document.querySelector(".money").hidden = unpaid;
     var count = r.full ? hundred(r.full) : "none";
-    var headline = count[0].toUpperCase() + count.slice(1) + " of 100 customers " + (s.count ? "of this bank" : "in " + index.countries[s.country].name) + " would earn " + (s.type === "each" ? "the full" : "this") + " bonus without changing anything.";
+    var headline = count[0].toUpperCase() + count.slice(1) + " of 100 customers " + (s.count ? "of this bank" : "in " + home(s).name) + " would earn " + (s.type === "each" ? "the full" : "this") + " bonus without changing anything.";
     var base = s.count ? "This uses the bank\u2019s own count. Inside each group the payments are spread as in the diaries." : s.yours === 100 ? "This assumes that customers use only this bank\u2019s card." : "This assumes that " + s.yours + " of 100 card payments are made with this bank\u2019s card.";
     say(headline, unpaid ? "Nobody comes close enough to this goal, even with the bonus. Try a smaller goal." : base);
     drawField(r, s); drawSegments(r); warnings(r, s);
@@ -282,7 +284,7 @@
       var q = s.count ? null : Model.range(data[s.country], toRule(s), { react: s.react / 100, yours: s.yours / 100 }, function (x) { return x.full; });
       var list = [["everything stays as set above", r]].concat(variants(s)), other = span(list, function (x) { return x.full; });
       drawAssumptions(list);
-      if (!unpaid) $("range").textContent = base + (q ? " Chance in the survey allows " + hundred(Math.min(q[0], r.full)) + " to " + hundred(Math.max(q[1], r.full)) + ", other assumptions " : " Other assumptions allow ") + hundred(other[0]) + " to " + hundred(other[1]) + ".";
+      if (!unpaid) $("range").textContent = base + (q ? (home(s).estimate ? " If its people differed as in one of the other 17 countries, it would be " : " The size of the survey alone allows ") + hundred(Math.min(q[0], r.full)) + " to " + hundred(Math.max(q[1], r.full)) + "." : "") + " With other assumptions it is " + hundred(other[0]) + " to " + hundred(other[1]) + ".";
       drawRules(r, s, list);
     }, 120);
   }
@@ -391,6 +393,7 @@
     var c = index.check, at = index.austria;
     $("check-austria").textContent = "Austria fits well on average. The diaries give " + at.diary.toFixed(1) + " card payments in shops per adult and month. The central bank counted " + at.official.toFixed(1) + " for cards issued there in 2024, including business cards.";
     $("check-countries").textContent = "Other countries fit less well. Across " + c.countries + " countries the diaries reach " + whole(100 * c.medianRatio) + "% of the official number at the median. That makes sense because the official number also includes online payments. The differences between countries match only loosely, with a correlation of " + c.correlation.toFixed(2) + ". The page warns you when a country is far off.";
+    $("check-germany").textContent = "My estimate for Germany comes to " + index.germany.diary.toFixed(1) + " card payments in shops per inhabitant and month. The official number for 2025 is " + index.germany.official.toFixed(1) + ", again with online payments.";
     $("check-spread").replaceChildren.apply($("check-spread"), evidence.spread.map(function (x) { return row([x[0]].concat(x.slice(1).map(whole))); }));
     $("check-rows").replaceChildren.apply($("check-rows"), c.rows.map(function (x) { return row([x.name + (x.used ? "" : ", not comparable"), x.diary.toFixed(1), x.official.toFixed(1)]); }));
   }
@@ -400,7 +403,7 @@
   Promise.all([get("data/index.json"), get("data/evidence.json")]).then(function (files) {
     var j = index = files[0];
     evidence = files[1];
-    Object.keys(j.countries).forEach(function (code) { $("country").add(new Option(j.countries[code].name, code)); });
+    Object.keys(j.countries).forEach(function (code) { $("country").add(new Option(j.countries[code].name + (j.countries[code].estimate ? " (estimate)" : ""), code)); });
     fillChecks();
     drawOffers();
     linkOffers();

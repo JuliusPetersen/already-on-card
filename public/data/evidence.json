@@ -18,7 +18,7 @@
    "size": 0,
    "amount": 10,
    "note": "Raiffeisenbank in Croatia pays new clients €10 a month for 10 outgoing payments, for up to five months. Transfers and direct debits count too. The campaign ran until 31 December 2026.",
-   "url": "https://www.rba.hr/en/individuals/products-and-services/accounds-and-cards/accounts/uvjeti-promotivne-akcije-10-eura-za-10-transakcija.html",
+   "url": "https://www.rba.hr/en/individuals/products-and-services/accounts-and-cards/accounts/uvjeti-promotivne-akcije-10-eura-za-10-transakcija.html",
    "main": 0.7809,
    "second": 0.27485
   },
@@ -208,26 +208,6 @@
    "url": "https://www.boursobank.com/banque/compte-bancaire",
    "main": 0.99955,
    "second": 0.98615
-  }
- ],
- "flat": [
-  {
-   "bank": "Raiffeisen",
-   "country": "AT",
-   "url": "https://www.raiffeisen.at/noew/rlb/de/privatkunden/aktionen/joe-kooperation.html",
-   "habits": 0.76
-  },
-  {
-   "bank": "PTSB",
-   "country": "IE",
-   "url": "https://www.ptsb.ie/everyday-banking/current-accounts/current-account",
-   "habits": 1.34
-  },
-  {
-   "bank": "Keytrade Bank",
-   "country": "BE",
-   "url": "https://www.keytradebank.be/nl/voorwaarden-5-cent-per-verrichting",
-   "habits": 1.21
   }
  ],
  "spread": [

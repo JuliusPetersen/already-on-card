@@ -10,7 +10,7 @@ SOURCES = {
     "H..W0.CP0.1._Z.N.PN_R_POP?startPeriod=2022-S1&format=csvdata",
     "eurostat_population_2024.json": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/demo_pjan"
     "?format=JSON&sex=T&time=2024&age=TOTAL&age=Y_LT1&" + "&".join(f"age=Y{a}" for a in range(1, 18))
-    + "&" + "&".join(f"geo={g}" for g in "AT BE HR CY EE FI FR EL IE IT LV LT LU MT PT SK SI ES".split()),
+    + "&" + "&".join(f"geo={g}" for g in "AT BE HR CY DE EE FI FR EL IE IT LV LT LU MT PT SK SI ES".split()),
 }
 
 

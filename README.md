@@ -1,8 +1,8 @@
 # Already on card
 
-Banks set card goals that most customers already meet. I looked up 19 offers from 17 banks in eight euro countries that reward a number of card payments a month. In the typical one, 98 of 100 cardholders would meet the goal without changing anything if this were their main card. With only 30 of 100 card payments on it, 78 would.
+Most people already pay by card more often than banks ask. I looked up 19 offers from 17 banks in eight euro countries that ask for a number of card payments. In the middle of the list, 98 of 100 cardholders already pay by card that often. If the card gets only 30 of 100 card payments, the middle value is 78.
 
-This page shows how I get to these numbers and lets you test any other card bonus. It uses public payment diaries, so a consultant or card manager can use it before a bank shares data. Once the bank has counted its customers, its own five numbers replace the diaries.
+This page shows how I get to these numbers and lets you test any other card bonus. It uses public payment diaries from 18 countries and an estimate for Germany, so a consultant or card manager can use it before a bank shares data. Once the bank has counted its customers, its own five numbers replace the diaries.
 
 Live page: https://already-on-card.bot-pulse.workers.dev
 
@@ -24,9 +24,9 @@ Before anyone changes a habit, that rule costs the bank about €0.76 per custom
 
 1. `pipeline/diary.py` reads the ECB payment diaries. It keeps people with a payment card, their card payments, and the cash payments where the shop would have taken a card.
 2. `pipeline/build_data.py` counts these payments per person and day for each country, shop type and amount. It fits two numbers for how much people differ, one for how often they pay and one for how often they choose the card. Then it repeats everything on 40 redrawn copies of the diaries for the survey range.
-3. `public/model.js` draws 20,000 customers in the browser, gives each one a month, and applies the bonus with and without a reaction.
-
-4. `pipeline/evidence.py` holds the 19 offers with links, runs them through the same model and compares the spread between customers with Swiss card data.
+3. `pipeline/germany.py` adds the estimate for Germany. How often people pay in each kind of shop comes from the Bundesbank's report for 2025. How payments spread over amounts and people comes from Austria, and the other 17 countries show how much that matters.
+4. `public/model.js` draws 20,000 customers in the browser, gives each one a month, and applies the bonus with and without a reaction.
+5. `pipeline/evidence.py` holds the 19 offers with links, runs them through the same model and compares the spread between customers with Swiss card data.
 
 There is no server and no tracking. A bank's own count stays in the browser unless you copy a link.
 
@@ -38,11 +38,12 @@ The first model let customers move payments that earned them nothing, which made
 
 ## Decisions
 
-- **Two kinds of cards.** Every offer is shown for a main card and for a card that gets only 30 of 100 card payments. A low goal can wake up a second card. It gives nobody a reason to use a main card more.
+- **Two kinds of cards.** Every offer is shown for a main card and for a card that gets only 30 of 100 card payments. A low goal can wake up a second card. It gives no reason to people who are already past it.
 - **One day is not a month.** Everything that makes two payments on the same day alike counts as a lasting habit. That makes customers look as different as the diaries allow. The page also shows the result if only half of that is habit, and the opposite case, in which all customers behave alike.
-- **The reaction is a slider, not a forecast.** The default is 20 of 100 customers among those who can still earn more. For the Austrian rule that means 3.3% more card payments. Next to it stand two field results. The trial in Mexico used goals above the own usual level, the pilot in the US asked for ten payments a month.
+- **The reaction is a slider, not a forecast.** The default is 20 of 100 customers among those who can still earn more. For the Austrian rule that means 3.3% more card payments. Next to it stand two field results. The trial in Mexico used goals above the own usual level, but only for customers who used their debit card little. The pilot in the US asked for ten payments a month.
 - **Rules are compared at the same maximum payout per customer**, and first by what they cost before anyone reacts, because that part needs no guess. A goal that is harder to reach always looks better there, so the table also shows the new payments each rule brings under the same assumed reaction.
-- **The best row in the table is not my recommendation.** Starting at payment 11 costs least per new payment in the model (€0.46), because the model lets people make up to ten extra payments even if only the last ones earn 10 cents. Someone with two payments a month would need nine more for the first 10 cents. A personal goal asks the same person for two more and pays €1.
+- **The best row in the table is not my recommendation.** Starting at payment 11 costs least per new payment in the model (€0.46), because the model lets people make up to ten extra payments even if only the last ones earn 10 cents. Someone with two payments a month would need nine more for the first 10 cents. A personal goal asks the same person for two more and pays €1. It costs less than the flat bonus before anyone changes, and it brings fewer new payments if equally many react, 42 instead of 48 per 100 customers. Only a test can settle this.
+- **A personal goal rises by itself.** A customer who keeps the new habit faces a higher goal three months later. The page shows a single month. In a test I would write down the usual month once, before the start.
 - **One person's months differ by about 30%.** The diaries cannot show this, so it is an assumption. It only matters for the personal goal, and it makes that goal look worse, not better.
 - **Weak data gets a warning.** The page says so when fewer than 100 diary payments stand behind a choice, or when a country's diaries are far from its official card count.
 
@@ -62,6 +63,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python pipeline/fetch.py         # public files from the ECB and Eurostat, about 10 MB
 .venv/bin/python pipeline/build_data.py
 .venv/bin/python pipeline/first_idea.py
+.venv/bin/python pipeline/germany.py       # after build_data.py, adds Germany
 .venv/bin/python pipeline/evidence.py      # needs only the files in public/data
 .venv/bin/python -m unittest discover tests
 python3 -m http.server 8955 --directory public
@@ -71,7 +73,7 @@ The tests run the browser model in Node or in macOS JavaScriptCore and compare i
 
 ## Sources
 
-All sources are listed with links at the end of the page. The main ones are the ECB's SPACE microdata for 2024 and its 2026 results, the card study by SIX and the University of St. Gallen, the ECB and OeNB payment statistics, and Eurostat's population table. The microdata is not in this repository. `pipeline/fetch.py` downloads it from the ECB.
+All sources are listed with links at the end of the page. The main ones are the ECB's SPACE microdata for 2024 and its 2026 results, the Bundesbank's report on payment behaviour in 2025, the card study by SIX and the University of St. Gallen, the ECB and OeNB payment statistics, and Eurostat's population table. The microdata is not in this repository. `pipeline/fetch.py` downloads it from the ECB.
 
 ## About
 

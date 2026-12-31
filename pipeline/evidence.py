@@ -18,7 +18,7 @@ GOALS = [
     ("Monabanq", "FR", 30, 2, ANY, None, "Monabanq in France pays new clients \u20ac60 once for 30 card payments in the first two months.",
      "https://www.monabanq.com/fr/pratiq-plus-visa-classic.html"),
     ("Raiffeisenbank", "HR", 10, 1, ANY, 10, "Raiffeisenbank in Croatia pays new clients \u20ac10 a month for 10 outgoing payments, for up to five months. Transfers and direct debits count too. The campaign ran until 31 December 2026.",
-     "https://www.rba.hr/en/individuals/products-and-services/accounds-and-cards/accounts/uvjeti-promotivne-akcije-10-eura-za-10-transakcija.html"),
+     "https://www.rba.hr/en/individuals/products-and-services/accounts-and-cards/accounts/uvjeti-promotivne-akcije-10-eura-za-10-transakcija.html"),
     ("UniCredit", "SK", 10, 1, ANY, 10, "UniCredit Bank in Slovakia pays new clients \u20ac10 a month for 10 debit card payments, for up to ten months. The campaign ran until 31 December 2026.",
      "https://www.unicreditbank.sk/content/dam/cee2020-pws-sk/sk-dokumenty/KAMPANE/Podminky_Ucet_s_odmenou_100eur_SK.pdf"),
     ("B100", "ES", 8, 1, ANY, None, "B100 in Spain pays 3.4% instead of 2.85% interest on a savings account for 8 card payments a month of \u20ac200 in total.",
@@ -54,13 +54,6 @@ GOALS = [
     ("BoursoBank", "FR", 1, 1, ANY, 9, "BoursoBank in France drops a \u20ac9 monthly fee for its Ultim card for 1 card payment a month.",
      "https://www.boursobank.com/banque/compte-bancaire"),
 ]
-# bank, country, euros per payment, payments paid at most, smallest payment, page
-FROM_THE_FIRST = [
-    ("Raiffeisen", "AT", 0.10, 10, TEN, "https://www.raiffeisen.at/noew/rlb/de/privatkunden/aktionen/joe-kooperation.html"),
-    ("PTSB", "IE", 0.05, 100, ANY, "https://www.ptsb.ie/everyday-banking/current-accounts/current-account"),
-    ("Keytrade Bank", "BE", 0.05, 50, ANY, "https://www.keytradebank.be/nl/voorwaarden-5-cent-per-verrichting"),
-]
-
 # SIX and University of St. Gallen, Understanding Swiss Payment Preferences, 2022, figure 11. Percent of cardholders by
 # average card payments in shops per month, September 2020 to September 2021, only cards used in every month.
 SWISS = [("1 to 5", 5, 10.8), ("6 to 10", 10, 18.9), ("11 to 20", 20, 33.0), ("21 to 50", 50, 34.0), ("more than 50", 10**6, 3.2)]
@@ -80,20 +73,16 @@ def spread():
 
 
 def results():
-    countries = {c: json.loads((PUBLIC / "data" / f"{c}.json").read_text()) for c in {o[1] for o in GOALS + FROM_THE_FIRST}}
+    countries = {c: json.loads((PUBLIC / "data" / f"{c}.json").read_text()) for c in {o[1] for o in GOALS}}
     places = [True] * 6
     goals = [{"country": c, "rule": {"type": "reach", "amount": 1, "goal": ceil(k / m), "minSize": size, "places": places}}
              for _, c, k, m, size, *_ in GOALS]
-    flat = [{"country": c, "rule": {"type": "each", "amount": a, "from": 1, "to": to, "minSize": size, "places": places}}
-            for _, c, a, to, size, _ in FROM_THE_FIRST]
     share = "goals.map(function (o) { return [1, second].map(function (y) { return Model.run(d[o.country], o.rule, {react: 0.2, yours: y}).full; }); })"
-    cost = "flat.map(function (o) { return Model.run(d[o.country], o.rule, {react: 0.2, yours: 1}).habits; })"
-    shares, costs = js(f"[{share}, {cost}]", d=countries, goals=goals, flat=flat, second=SECOND)
+    shares = js(share, d=countries, goals=goals, second=SECOND)
     return {
         "goals": [{"bank": b, "country": c, "goal": g["rule"]["goal"], "size": size, "amount": euros, "note": note, "url": url,
                    "main": round(main, 5), "second": round(second, 5)}
                   for (b, c, _, _, size, euros, note, url), g, (main, second) in zip(GOALS, goals, shares)],
-        "flat": [{"bank": b, "country": c, "url": url, "habits": round(x, 2)} for (b, c, _, _, _, url), x in zip(FROM_THE_FIRST, costs)],
         "spread": spread(),
     }
 
@@ -104,4 +93,4 @@ if __name__ == "__main__":
     middle = sorted(o["main"] for o in out["goals"])
     second = sorted(o["second"] for o in out["goals"])
     print(len(middle), "offers, lowest", middle[0], "middle", middle[len(middle) // 2], "| second card, middle", second[len(second) // 2])
-    print(out["flat"], out["spread"], sep="\n")
+    print(out["spread"])
