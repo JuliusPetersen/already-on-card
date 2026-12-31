@@ -224,7 +224,7 @@
     $("earned-label").textContent = "Interchange the bank earns on it, 0.2% of an average \u20ac" + whole(r.volume.ticket);
     $("earned").textContent = euro(r.earned);
     $("months").textContent = !(r.extra > 0) ? "never" : r.months < 1 ? "less than 1" : r.months > 120 ? "more than 120" : whole(r.months);
-    $("group").textContent = r.perGroup > 5e6 ? "more than 5 million" : Number(r.perGroup.toPrecision(2)).toLocaleString("en-GB");
+    $("group").textContent = number(r.perGroup);
   }
 
   function drawRules(r, s, assumed) {
@@ -382,6 +382,8 @@
 
   function redrawFits() { drawFits().catch(function () { $("fits").textContent = "The diary data did not load."; }); }
 
+  function number(x) { return x > 5e6 ? "more than 5 million" : Number(x.toPrecision(2)).toLocaleString("en-GB"); }
+
   /* cost of one new payment with a bonus of €1, if this many of 100 customers within reach do it */
   function planReact() { return Math.round(limit($("plan-react").value, 1, 100, 20)); }
   function price(x) { var r = planReact() / 100; return x.moved > 0 ? euro((x.there + r * x.can) / (r * x.moved)) : ""; }
@@ -409,11 +411,18 @@
         if (own) planInputs.forEach(function (input, i) { rows[i].children[1].appendChild(input); });
         body.replaceChildren.apply(body, rows);
       }
+      var halves = !some ? [] : [["up to ten payments a month", 0, 3], ["more than ten payments a month", 3, 5]].map(function (h) {
+        var groups = p.groups.slice(h[1], h[2]).filter(function (g) { return g.share; }), own = { there: 0, can: 0, moved: 0 }, people = 0;
+        groups.forEach(function (g) { people += g.people; for (var k in own) own[k] += g.own[k]; });
+        return { name: h[0], groups: groups, own: own, people: people };
+      }).filter(function (h) { return h.people >= 100 && h.own.moved > 0; });
       $("plan-says").textContent = !some ? "Type how many customers are in each group." :
-        "A new payment costs " + [["from customers with up to ten payments a month", 0, 3], ["from customers with more than ten", 3, 5]].map(function (part) {
-          var people = 0, sum = p.groups.slice(part[1], part[2]).reduce(function (t, g) { people += g.people; ["there", "can", "moved"].forEach(function (k) { t[k] += g.own[k]; }); return t; }, { there: 0, can: 0, moved: 0 });
-          return people < 100 || !price(sum) ? "" : price(sum) + " " + part[0];
-        }).filter(Boolean).join(" and ") + ", if " + planReact() + " of 100 within reach react to €1.";
+        "If " + planReact() + " of 100 customers within reach react to a \u20ac1 bonus, a new payment costs " + halves.map(function (h, i) {
+          return price(h.own) + (i ? " above ten" : " from customers with " + h.name);
+        }).join(" and ") + ".";
+      $("plan-size").textContent = !halves.length ? "" : "To see the goal work in a test, each group needs about " + halves.map(function (h) {
+        return number(Model.testSize(h.groups, planReact() / 100)) + " customers with " + h.name;
+      }).join(" or ") + ". The other group gets no bonus.";
     });
   }
 

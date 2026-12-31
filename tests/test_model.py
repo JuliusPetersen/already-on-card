@@ -263,7 +263,7 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
         self.assertEqual(plan["rows"][7][0], "One goal per group, " + ", ".join(str(g["goal"]) for g in model["groups"]))
         self.assertEqual(plan["rows"][8][0], f"One goal for everybody, {model['one']}")
         cost = [(sum(g["own"]["there"] + 0.2 * g["own"]["can"] for g in part) / (0.2 * sum(g["own"]["moved"] for g in part))) for part in (model["groups"][:3], model["groups"][3:])]
-        self.assertEqual(plan["says"], f"A new payment costs €{cost[0]:.2f} from customers with up to ten payments a month and €{cost[1]:.2f} from customers with more than ten, if 20 of 100 within reach react to €1.")
+        self.assertEqual(plan["says"], f"If 20 of 100 customers within reach react to a €1 bonus, a new payment costs €{cost[0]:.2f} from customers with up to ten payments a month and €{cost[1]:.2f} above ten.")
         self.assertIn(f"a new payment on a German main card costs €{cost[0]:.2f} up to ten payments a month and €{cost[1]:.2f} above ten.", (ROOT / "README.md").read_text())
         run = js("Model.run(d, r, {react: 0.2, yours: 1})", d=country("DE"), r=rule(type="own", amount=1, minSize=0))
         interchange = run["costPerExtra"] / run["months"]
@@ -426,9 +426,27 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
         self.assertAlmostEqual(busy["sorted"]["can"], paper["groups"][4]["fixed"]["can"] / paper["groups"][4]["share"], places=9)
         self.assertIsNone(js("Model.plan(d, {yours: 1}, {most: 5}, [0, 0, 0, 0, 0])", d=country("DE")))
 
-    def test_group_size_in_the_text(self):
-        flat, own = js("[a, b].map(function (r) { return Model.run(d, r, {react: 0.2, yours: 1}).perGroup; })", d=country("AT"), a=rule(), b=rule(type="own", amount=1))
-        self.assertIn(f"about {round(own, -3):,} for the personal goal and {round(flat, -3):,} for the flat bonus", self.html)
+    def test_size_and_pass_mark_of_the_test(self):
+        """The numbers in "How I would test it with a bank". Group sizes come from numpy as well."""
+        r = rule(type="own", amount=1, minSize=0)
+        few, everybody, cost = js("(function () { var g = Model.plan(d, {yours: 1}).groups, few = g.slice(0, 3), t = {there: 0, can: 0, moved: 0}; few.forEach(function (x) { for (var k in t) t[k] += x.own[k]; });"
+                                  "return [Model.testSize(few, 0.2), Model.testSize(g, 0.2), (t.there + 0.2 * t.can) / (0.2 * t.moved)]; })()", d=country("DE"))
+        run = js("Model.run(d, r, {react: 0.2, yours: 1})", d=country("DE"), r=r)
+        self.assertAlmostEqual(everybody / run["perGroup"], 1, delta=0.05)
+        mine, other, before = second_opinion(country("DE"), r, 1, 1, groups=True)
+        goal, low = np.ceil(before + 3 - 1e-9), np.floor(before + 0.5) <= 10
+        moved = np.where((mine < goal) & (goal - mine <= np.minimum(other, 5)), goal - mine, 0)
+        size = lambda who: 2 * 2.8016 ** 2 * mine[who].var() / (0.2 * moved[who].mean()) ** 2
+        self.assertAlmostEqual(size(low) / few, 1, delta=0.08)
+        year = 12 * run["costPerExtra"] / run["months"]
+        self.assertEqual(round(100 * year), 64)
+        self.assertLess(0.6 * cost, year)
+        self.assertGreater(0.65 * cost, year)
+        for text in (self.html, (ROOT / "README.md").read_text()):
+            self.assertIn(f"about {int(few / 100 + 0.5) * 100:,} ", text)
+            self.assertIn(f"about {int(everybody / 1000 + 0.5) * 1000:,}", text)
+            self.assertIn("about 64 cents of interchange", text)
+            self.assertIn(f"€{cost:.2f}", text)
 
     def test_offers_that_have_ended(self):
         notes = [o["note"] for o in json.loads((PUBLIC / "data" / "evidence.json").read_text())["goals"]]
@@ -439,7 +457,6 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
     def test_austrian_example_in_the_text(self):
         flat, own = js("[a, b].map(function (r) { return Model.run(d, r, {react: 0.2, yours: 1}); })", d=country("AT"), a=rule(), b=rule(type="own", amount=1))
         self.assertIn(f"{round(100 * own['extra'])} instead of {round(100 * flat['extra'])} per 100 customers", self.html)
-        self.assertIn(f"{round(own['months'])} months under the personal goal and {round(flat['months'])} months under the flat bonus", self.html)
 
     def test_numbers_in_the_letter_and_readme(self):
         """Bonus before anyone changes, and which part of it goes to people with 1 to 2 and with more than 10 payments."""

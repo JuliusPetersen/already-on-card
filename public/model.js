@@ -192,7 +192,7 @@ var Model = (function () {
     var rnd = random(seed + 1), swings = random(seed + 2), k;
     var tally = function () { return { there: 0, can: 0, moved: 0 }; }, list = function () { var x = []; for (var i = 0; i <= top; i++) x.push(tally()); return x; };
     var add = function (to, x, w) { to.there += w * x.there; to.can += w * x.can; to.moved += w * x.moved; return to; };
-    var groups = GROUPS.map(function () { return { people: 0, sum: 0, own: tally(), percent: tally(), fixed: list() }; });
+    var groups = GROUPS.map(function () { return { people: 0, sum: 0, squares: 0, own: tally(), percent: tally(), fixed: list() }; });
     for (var i = 0; i < n; i++) {
       var month = DAYS * all * who.pace[i];
       var onCard = poisson(month * who.habit[i], rnd()), other = poisson(month * (1 - who.habit[i]), rnd());
@@ -202,7 +202,7 @@ var Model = (function () {
       usual = poisson(3 * usual * who.habit[i] * guess.yours, uUsual) / 3;
       var g = groups[groupOf(Math.round(usual))];
       var see = function (to, goal) { if (mine >= goal) to.there++; else if (goal <= reach) { to.can++; to.moved += goal - mine; } };
-      g.people++; g.sum += mine;
+      g.people++; g.sum += mine; g.squares += mine * mine;
       see(g.own, Math.ceil(usual + step - 1e-9));
       see(g.percent, Math.max(4, Math.ceil(usual * 1.3 - 1e-9))); // at least four, as in the Mexican trial
       for (k = 1; k <= Math.min(reach, top); k++) see(g.fixed[k], k);
@@ -216,10 +216,18 @@ var Model = (function () {
       add(out.own, g.own, w); add(out.percent, g.percent, w); add(out.sorted, g.fixed[goal], w);
       g.fixed.forEach(function (x, k) { add(out.fixed[k], x, w); });
       out.average += w * g.sum;
-      return { people: g.people, share: w * g.people, goal: goal, own: add(tally(), g.own, w), fixed: add(tally(), g.fixed[goal], w) };
+      return { people: g.people, share: w * g.people, sum: w * g.sum, squares: w * g.squares, goal: goal, own: add(tally(), g.own, w), fixed: add(tally(), g.fixed[goal], w) };
     });
     out.one = best(out.fixed);
     return out;
+  }
+
+  /* customers a test needs in each group to see the effect of a personal goal on these groups of a plan */
+  function testSize(groups, react) {
+    var t = { share: 0, sum: 0, squares: 0, moved: 0 };
+    groups.forEach(function (g) { t.share += g.share; t.sum += g.sum; t.squares += g.squares; t.moved += g.own.moved; });
+    var mean = t.sum / t.share, effect = react * t.moved / t.share;
+    return effect > 0 ? Math.ceil(2 * Z * Z * (t.squares / t.share - mean * mean) / (effect * effect)) : Infinity;
   }
 
   /* 90% range from the redrawn copies of the diaries. It holds survey chance only, not the assumptions. */
@@ -233,5 +241,5 @@ var Model = (function () {
     return [values[Math.floor(0.05 * (values.length - 1))], values[Math.ceil(0.95 * (values.length - 1))]];
   }
 
-  return { run: run, counted: counted, plan: plan, range: range, GROUPS: GROUPS, volume: volume, poisson: poisson, binomial: binomial, random: random, gamma: gamma, INTERCHANGE: INTERCHANGE, SWING: SWING };
+  return { run: run, counted: counted, plan: plan, testSize: testSize, range: range, GROUPS: GROUPS, volume: volume, poisson: poisson, binomial: binomial, random: random, gamma: gamma, INTERCHANGE: INTERCHANGE, SWING: SWING };
 })();
