@@ -192,7 +192,7 @@ var Model = (function () {
     var rnd = random(seed + 1), swings = random(seed + 2), k;
     var tally = function () { return { there: 0, can: 0, moved: 0 }; }, list = function () { var x = []; for (var i = 0; i <= top; i++) x.push(tally()); return x; };
     var add = function (to, x, w) { to.there += w * x.there; to.can += w * x.can; to.moved += w * x.moved; return to; };
-    var groups = GROUPS.map(function () { return { people: 0, sum: 0, squares: 0, own: tally(), percent: tally(), fixed: list() }; });
+    var groups = GROUPS.map(function () { return { people: 0, sum: 0, squares: 0, kept: 0, goals: 0, jump: 0, own: tally(), percent: tally(), fixed: list() }; });
     for (var i = 0; i < n; i++) {
       var month = DAYS * all * who.pace[i];
       var onCard = poisson(month * who.habit[i], rnd()), other = poisson(month * (1 - who.habit[i]), rnd());
@@ -203,31 +203,37 @@ var Model = (function () {
       var g = groups[groupOf(Math.round(usual))];
       var see = function (to, goal) { if (mine >= goal) to.there++; else if (goal <= reach) { to.can++; to.moved += goal - mine; } };
       g.people++; g.sum += mine; g.squares += mine * mine;
-      see(g.own, Math.ceil(usual + step - 1e-9));
+      var aim = Math.ceil(usual + step - 1e-9);
+      see(g.own, aim);
+      if (mine >= aim) g.kept += mine; else if (aim <= reach) { g.goals += aim; g.jump += aim * aim - mine * mine; }
       see(g.percent, Math.max(4, Math.ceil(usual * 1.3 - 1e-9))); // at least four, as in the Mexican trial
       for (k = 1; k <= Math.min(reach, top); k++) see(g.fixed[k], k);
     }
     var known = count ? count.reduce(function (t, c, g) { return t + (groups[g].people ? c : 0); }, 0) : n;
     if (!(known > 0)) return null;
-    var out = { own: tally(), percent: tally(), sorted: tally(), fixed: list(), average: 0, one: 1 };
+    var out = { own: tally(), percent: tally(), sorted: tally(), fixed: list(), average: 0, one: 1, year: 12 * INTERCHANGE * v.ticket };
     var best = function (x) { return x.reduce(function (b, y, k) { return k && y.can > x[b].can ? k : b; }, 1); };
     out.groups = groups.map(function (g, j) {
       var w = !g.people ? 0 : count ? count[j] / known / g.people : 1 / n, goal = options.goals ? options.goals[j] : best(g.fixed);
       add(out.own, g.own, w); add(out.percent, g.percent, w); add(out.sorted, g.fixed[goal], w);
       g.fixed.forEach(function (x, k) { add(out.fixed[k], x, w); });
       out.average += w * g.sum;
-      return { people: g.people, share: w * g.people, sum: w * g.sum, squares: w * g.squares, goal: goal, own: add(tally(), g.own, w), fixed: add(tally(), g.fixed[goal], w) };
+      return { people: g.people, share: w * g.people, sum: w * g.sum, squares: w * g.squares, kept: w * g.kept, goals: w * g.goals, jump: w * g.jump, goal: goal, own: add(tally(), g.own, w), fixed: add(tally(), g.fixed[goal], w) };
     });
     out.one = best(out.fixed);
     return out;
   }
 
-  /* customers a test needs in each group to see the effect of a personal goal on these groups of a plan */
-  function testSize(groups, react) {
-    var t = { share: 0, sum: 0, squares: 0, moved: 0 };
-    groups.forEach(function (g) { t.share += g.share; t.sum += g.sum; t.squares += g.squares; t.moved += g.own.moved; });
-    var mean = t.sum / t.share, effect = react * t.moved / t.share;
-    return effect > 0 ? Math.ceil(2 * Z * Z * (t.squares / t.share - mean * mean) / (effect * effect)) : Infinity;
+  /* Customers a test needs in each group to show that a personal goal pays off, for these groups of a plan. It pays off if
+     the new payments are worth more than the bonus, `worth` euros each. One-sided test at 5%, 80% power. */
+  function testSize(groups, react, bonus, worth) {
+    var t = { share: 0, sum: 0, squares: 0, kept: 0, goals: 0, jump: 0, there: 0, can: 0, moved: 0 };
+    groups.forEach(function (g) { for (var k in t) t[k] += k in g ? g[k] : g.own[k]; });
+    for (var k in t) if (k !== "share") t[k] /= t.share;
+    var after = t.sum + react * t.moved, paid = t.there + react * t.can, gain = worth * react * t.moved - bonus * paid;
+    var spread = worth * worth * (t.squares + react * t.jump - after * after + t.squares - t.sum * t.sum)
+      + bonus * bonus * paid * (1 - paid) - 2 * worth * bonus * (t.kept + react * t.goals - after * paid);
+    return gain > 0 ? Math.ceil(Math.pow(1.644854 + 0.841621, 2) * spread / (gain * gain)) : Infinity;
   }
 
   /* 90% range from the redrawn copies of the diaries. It holds survey chance only, not the assumptions. */

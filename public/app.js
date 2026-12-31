@@ -384,9 +384,11 @@
 
   function number(x) { return x > 5e6 ? "more than 5 million" : Number(x.toPrecision(2)).toLocaleString("en-GB"); }
 
-  /* cost of one new payment with a bonus of €1, if this many of 100 customers within reach do it */
+  /* cost of one new payment with this bonus, if this many of 100 customers within reach do it */
   function planReact() { return Math.round(limit($("plan-react").value, 1, 100, 20)); }
-  function price(x) { var r = planReact() / 100; return x.moved > 0 ? euro((x.there + r * x.can) / (r * x.moved)) : ""; }
+  function planBonus() { return limit($("plan-bonus").value, 0.05, 100, 1); }
+  function planCost(x) { var r = planReact() / 100; return planBonus() * (x.there + r * x.can) / (r * x.moved); }
+  function price(x) { return x.moved > 0 ? euro(planCost(x)) : ""; }
 
   /* three payments more than usual, for each customer group, from the diaries or from a bank's own customers */
   function drawPlan() {
@@ -417,12 +419,14 @@
         return { name: h[0], groups: groups, own: own, people: people };
       }).filter(function (h) { return h.people >= 100 && h.own.moved > 0; });
       $("plan-says").textContent = !some ? "Type how many customers are in each group." :
-        "If " + planReact() + " of 100 customers within reach react to a \u20ac1 bonus, a new payment costs " + halves.map(function (h, i) {
+        "If " + planReact() + " of 100 customers within reach react to a bonus of " + short(planBonus()) + ", a new payment costs " + halves.map(function (h, i) {
           return price(h.own) + (i ? " above ten" : " from customers with " + h.name);
         }).join(" and ") + ".";
-      $("plan-size").textContent = !halves.length ? "" : "To see the goal work in a test, each group needs about " + halves.map(function (h) {
-        return number(Model.testSize(h.groups, planReact() / 100)) + " customers with " + h.name;
-      }).join(" or ") + ". The other group gets no bonus.";
+      $("plan-paid").textContent = short(planBonus());
+      var first = halves[0], most = first && planBonus() * p.year / planCost(first.own);
+      $("plan-size").textContent = !first ? "" : "One new payment a month earns about " + euro(p.year) + " of interchange in a year. For customers with " + first.name +
+        (most > planBonus() ? ", a new payment would cost less than that. To show it, a test needs about " + number(Model.testSize(first.groups, planReact() / 100, planBonus(), p.year)) + " of them in each group."
+          : ", this bonus is too high. It could be " + euro(Math.floor(100 * most) / 100) + " at most, if as many react.");
     });
   }
 
@@ -448,17 +452,18 @@
       .then(function () { if (on) planInputs[0].focus(); });
   }
 
-  /* a link that opens this plan, for example #plan=DE_1_5_3_20 with a bank's own five numbers after it */
-  var PLAN = /^#plan=([A-Z]{2})_(1|0\.3|0\.1)_(3|5|7|10)_(\d{1,2})_(\d{1,3})(?:_(\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?){4}))?$/;
+  /* a link that opens this plan, for example #plan=DE_0.3_5_3_20_b0.5 with a bank's own five numbers after it */
+  var PLAN = /^#plan=([A-Z]{2})_(1|0\.3|0\.1)_(3|5|7|10)_(\d{1,2})_(\d{1,3})(?:_b(\d{1,3}(?:\.\d{1,2})?))?(?:_(\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?){4}))?$/;
   function planLink() {
     var own = planCount();
-    return "#plan=" + [$("plan-country").value, $("plan-use").value, $("plan-most").value, Math.round(limit($("plan-step").value, 1, 20, STEP)), planReact()].concat(own ? own.join("-") : []).join("_");
+    return "#plan=" + [$("plan-country").value, $("plan-use").value, $("plan-most").value, Math.round(limit($("plan-step").value, 1, 20, STEP)), planReact(), "b" + planBonus()].concat(own ? own.join("-") : []).join("_");
   }
   function openPlan() {
     var q = PLAN.exec(location.hash);
     if (!q || !index.countries[q[1]]) return setPlanCount(null);
     ["country", "use", "most", "step", "react"].forEach(function (k, i) { $("plan-" + k).value = q[i + 1]; });
-    return setPlanCount(q[6] ? q[6].split("-").map(Number) : null).then(function () { $("plan").scrollIntoView(); });
+    $("plan-bonus").value = q[6] || 1;
+    return setPlanCount(q[7] ? q[7].split("-").map(Number) : null).then(function () { $("plan").scrollIntoView(); });
   }
 
   function planFailed() { $("plan-says").textContent = "The diary data did not load. Check your connection and reload the page."; }
@@ -531,7 +536,8 @@
     ["fits-country", "plan-country"].forEach(function (id) { $(id).value = "DE"; });
     ["fits-country", "fits-most"].forEach(function (id) { $(id).addEventListener("change", redrawFits); });
     ["plan-country", "plan-use", "plan-most"].forEach(function (id) { $(id).addEventListener("change", redrawPlan); });
-    ["plan-step", "plan-react"].forEach(function (id) { $(id).addEventListener("input", redrawPlan); });
+    ["plan-step", "plan-react", "plan-bonus"].forEach(function (id) { $(id).addEventListener("input", redrawPlan); });
+    $("plan-bonus").addEventListener("change", function () { $("plan-bonus").value = planBonus(); });
     $("plan-react").addEventListener("change", function () { $("plan-react").value = planReact(); });
     $("plan-step").addEventListener("change", function () { $("plan-step").value = Math.round(limit($("plan-step").value, 1, 20, STEP)); });
     $("plan-toggle").addEventListener("click", togglePlan);

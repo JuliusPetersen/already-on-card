@@ -239,7 +239,7 @@ class Page(unittest.TestCase):
         """Runs app.js on a small stand-in for the page and compares what it writes with the model."""
         files = {f"data/{n}.json": (PUBLIC / "data" / f"{n}.json").read_text() for n in ("index", "evidence", "AT", "HR", "ES", "DE")}
         code = (f"var files = {json.dumps(files)};\n" + (ROOT / "tests" / "page_stub.js").read_text() + (PUBLIC / "model.js").read_text()
-                + "".join(f"document.getElementById('{k}').value = '{v}';\n" for k, v in re.findall(r'<input id="(react|yours)"[^>]* value="(\d+)"', self.html) + [("plan-use", "1"), ("plan-most", "5"), ("plan-step", "3"), ("plan-react", "20"), ("fits-most", "5")])
+                + "".join(f"document.getElementById('{k}').value = '{v}';\n" for k, v in re.findall(r'<input id="(react|yours)"[^>]* value="(\d+)"', self.html) + [("plan-use", "1"), ("plan-most", "5"), ("plan-step", "3"), ("plan-react", "20"), ("plan-bonus", "1"), ("fits-most", "5")])
                 + (PUBLIC / "app.js").read_text() + """
 var show = typeof console !== 'undefined' && console.log && typeof print === 'undefined' ? console.log : print, out = [];
 function wait(n) { return n ? Promise.resolve().then(function () { return wait(n - 1); }) : Promise.resolve(); }
@@ -251,9 +251,10 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
     document.getElementById("offers").children[2].children[1].children[0].onclick(); return wait(50); })
   .then(function () { take("offer"); location.hash = "#country=AT&type=reach&amount=1&goal=5&size=0&place=all&count=5-5-0-0-0"; listeners.hashchange(); return wait(50); })
   .then(function () { take("count"); location.hash = "#country=DE&type=reach&amount=1&goal=5&size=0&place=all"; listeners.hashchange(); return wait(50); })
-  .then(function () { take("germany"); out.push({ name: "plan", says: seen("plan-says"), rows: seen("plan-rows") }); show(JSON.stringify(out)); });""")
+  .then(function () { take("germany"); out.push({ name: "plan", says: seen("plan-says"), rows: seen("plan-rows"), size: seen("plan-size") }); location.hash = "#plan=DE_0.3_5_3_20_b0.5"; listeners.hashchange(); return wait(50); })
+  .then(function () { settle(); out.push({ name: "start", says: seen("plan-says"), size: seen("plan-size") }); show(JSON.stringify(out)); });""")
         views = {v["name"]: v for v in run_script(code)}
-        offer, count, german, plan = (views.pop(k) for k in ("offer", "count", "germany", "plan"))
+        offer, count, german, plan, start = (views.pop(k) for k in ("offer", "count", "germany", "plan", "start"))
         already = german["headline"].split()[0]
         self.assertEqual([p.index("pick") for p in zip(*german["picks"]) if "pick" in p], [1, 5, 5])
         self.assertEqual(german["there"][1][3], already + " there")  # the table uses the same model
@@ -263,13 +264,15 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
         self.assertEqual(plan["rows"][7][0], "One goal per group, " + ", ".join(str(g["goal"]) for g in model["groups"]))
         self.assertEqual(plan["rows"][8][0], f"One goal for everybody, {model['one']}")
         cost = [(sum(g["own"]["there"] + 0.2 * g["own"]["can"] for g in part) / (0.2 * sum(g["own"]["moved"] for g in part))) for part in (model["groups"][:3], model["groups"][3:])]
-        self.assertEqual(plan["says"], f"If 20 of 100 customers within reach react to a €1 bonus, a new payment costs €{cost[0]:.2f} from customers with up to ten payments a month and €{cost[1]:.2f} above ten.")
+        self.assertEqual(plan["says"], f"If 20 of 100 customers within reach react to a bonus of €1, a new payment costs €{cost[0]:.2f} from customers with up to ten payments a month and €{cost[1]:.2f} above ten.")
         self.assertIn(f"a new payment on a German main card costs €{cost[0]:.2f} up to ten payments a month and €{cost[1]:.2f} above ten.", (ROOT / "README.md").read_text())
         run = js("Model.run(d, r, {react: 0.2, yours: 1})", d=country("DE"), r=rule(type="own", amount=1, minSize=0))
         interchange = run["costPerExtra"] / run["months"]
         self.assertAlmostEqual(interchange, 0.05, delta=0.005)
         self.assertAlmostEqual(cost[0] / interchange, 20, delta=1)
-        self.assertIn(f"At €{cost[0]:.2f} the new habit has to last about 20 months", self.html)
+        self.assertIn(f"this bonus is too high. It could be €{int(100 * model['year'] / cost[0]) / 100:.2f} at most", plan["size"])
+        self.assertIn("a bonus of €0.50, a new payment costs €0.28 from customers with up to ten", start["says"])
+        self.assertIn("a test needs about 1,700 of them in each group.", start["size"])
         self.assertFalse(views["austria"]["austriaHidden"])
         self.assertTrue(german["austriaHidden"] and views["personal"]["austriaHidden"])
         self.assertEqual(german["headline"], f"{already} of 100 customers in Germany would earn this bonus without changing anything.")
@@ -427,26 +430,36 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
         self.assertIsNone(js("Model.plan(d, {yours: 1}, {most: 5}, [0, 0, 0, 0, 0])", d=country("DE")))
 
     def test_size_and_pass_mark_of_the_test(self):
-        """The numbers in "How I would test it with a bank". Group sizes come from numpy as well."""
-        r = rule(type="own", amount=1, minSize=0)
-        few, everybody, cost = js("(function () { var g = Model.plan(d, {yours: 1}).groups, few = g.slice(0, 3), t = {there: 0, can: 0, moved: 0}; few.forEach(function (x) { for (var k in t) t[k] += x.own[k]; });"
-                                  "return [Model.testSize(few, 0.2), Model.testSize(g, 0.2), (t.there + 0.2 * t.can) / (0.2 * t.moved)]; })()", d=country("DE"))
-        run = js("Model.run(d, r, {react: 0.2, yours: 1})", d=country("DE"), r=r)
-        self.assertAlmostEqual(everybody / run["perGroup"], 1, delta=0.05)
-        mine, other, before = second_opinion(country("DE"), r, 1, 1, groups=True)
-        goal, low = np.ceil(before + 3 - 1e-9), np.floor(before + 0.5) <= 10
-        moved = np.where((mine < goal) & (goal - mine <= np.minimum(other, 5)), goal - mine, 0)
-        size = lambda who: 2 * 2.8016 ** 2 * mine[who].var() / (0.2 * moved[who].mean()) ** 2
-        self.assertAlmostEqual(size(low) / few, 1, delta=0.08)
-        year = 12 * run["costPerExtra"] / run["months"]
-        self.assertEqual(round(100 * year), 64)
-        self.assertLess(0.6 * cost, year)
-        self.assertGreater(0.65 * cost, year)
-        for text in (self.html, (ROOT / "README.md").read_text()):
-            self.assertIn(f"about {int(few / 100 + 0.5) * 100:,} ", text)
-            self.assertIn(f"about {int(everybody / 1000 + 0.5) * 1000:,}", text)
-            self.assertIn("about 64 cents of interchange", text)
-            self.assertIn(f"€{cost:.2f}", text)
+        """The numbers in "How I would test it with a bank", with a second calculation in numpy."""
+        readme, found = (ROOT / "README.md").read_text(), {}
+        for card in (0.3, 1):
+            mine, other, before = second_opinion(country("DE"), rule(type="own", amount=1, minSize=0), 1, card, groups=True)
+            low = np.floor(before + 0.5) <= 10
+            mine, other, goal = mine[low], other[low], np.ceil(before[low] + 3 - 1e-9)
+            can = (mine < goal) & (goal - mine <= np.minimum(other, 5))
+            for react in (0.2, 0.1, 0.05):
+                cost, size, year = js("(function () { var p = Model.plan(d, {yours: y}), few = p.groups.slice(0, 3), t = {there: 0, can: 0, moved: 0}; few.forEach(function (x) { for (var k in t) t[k] += x.own[k]; });"
+                                      "return [0.5 * (t.there + r * t.can) / (r * t.moved), Model.testSize(few, r, 0.5, p.year), p.year]; })()", d=country("DE"), y=card, r=react)
+                found[card, react] = round(100 * cost), size
+                self.assertEqual(round(100 * year), 64)
+                moves = can & (np.random.default_rng(3).random(len(mine)) < react)
+                after, paid = np.where(moves, goal, mine), (mine >= goal) | moves
+                gain = year * react * ((goal - mine) * can).mean() - 0.5 * ((mine >= goal).mean() + react * can.mean())
+                if gain <= 0:
+                    self.assertIsNone(size)
+                else:
+                    again = 2.486465 ** 2 * ((year * after - 0.5 * paid).var() + (year * mine).var()) / gain ** 2
+                    self.assertAlmostEqual(size / again, 1, delta=0.08)
+        self.assertEqual([found[k][0] for k in ((0.3, 0.2), (0.3, 0.1), (0.3, 0.05), (1, 0.2), (1, 0.1))], [28, 40, 65, 52, 88])
+        sizes = [round(found[k][1], d) for k, d in (((0.3, 0.2), -2), ((0.3, 0.1), -3), ((1, 0.2), -3))]
+        self.assertEqual(sizes, [1700, 16000, 65000])
+        for n in sizes:
+            self.assertIn(f"about {n:,}", self.html)
+        for text in ("28 cents per new payment", "64 cents at most", "40 cents", "about 1,700", "about 65,000"):
+            self.assertIn(text, self.html)
+            self.assertIn(text, readme)
+        for text in ("leads to 52 and 88 cents", "only about 5 of 100 customers within reach react, because a new payment then costs 65 cents"):
+            self.assertIn(text, self.html)
 
     def test_offers_that_have_ended(self):
         notes = [o["note"] for o in json.loads((PUBLIC / "data" / "evidence.json").read_text())["goals"]]
