@@ -46,23 +46,38 @@
   <p class="wide">In Germany I found only one offer that counts payments. <a href="https://www.comdirect.de/cms/docs/cori7105.pdf">comdirect</a> drops a monthly fee of €4.90 for three payments by Apple Pay or Google Pay with its Visa card, and €700 coming in does the same. It is not in the table because I have no numbers on how phone payments spread over people in Germany.</p>
 </section>
 
-<section class="advice" aria-labelledby="advice-title">
+<section class="advice" id="advice" aria-labelledby="advice-title">
   <h2 id="advice-title">What I would tell a bank</h2>
-  <p class="wide">One goal cannot fit every customer. So sort customers first by how they use the card. A good goal has few customers who are already there and many who could still reach it. The table counts both. Within reach means up to five more card payments a month, which is my assumption here and in the tool below. The frame marks the goal that the most customers could still reach.</p>
-  <p class="where"><label for="fits-country">Of 100 cardholders in</label> <select id="fits-country"></select></p>
+  <p class="wide">One goal cannot fit every customer. A good goal has few customers who are already there and many who could still reach it. The table counts both, and the frame marks the goal that the most customers could still reach. How many more payments are within reach is an assumption. I use five, here and in the tool below.</p>
+  <p class="where"><label for="fits-country">Of 100 cardholders in</label> <select id="fits-country"></select><label for="fits-most">, if they would make up to</label> <select id="fits-most"><option>3</option><option selected>5</option><option>7</option><option>10</option></select> more payments</p>
   <table class="fits">
     <caption>How many could still reach the goal, and below it how many are already there</caption>
     <thead><tr><th scope="col">Goal a month</th><th scope="col">Quiet card <small>gets 10 of 100 card payments, <span id="fits-0"></span></small></th><th scope="col">Second card <small>gets 30 of 100 card payments, <span id="fits-1"></span></small></th><th scope="col">Main card <small>gets all card payments, <span id="fits-2"></span></small></th></tr></thead>
     <tbody id="fits"></tbody>
   </table>
   <ul class="wide">
-    <li><strong>Quiet card.</strong> One low goal for everyone is enough. Which one depends on how many more payments are within reach. Offer it only to customers whose card was quiet before, and only for a few months.</li>
+    <li><strong>Quiet card.</strong> One low goal for everyone is enough. Offer it only to customers whose card was quiet before, and only for a few months.</li>
     <li><strong>Second card.</strong> In Germany a personal goal puts 65 of 100 within reach, elsewhere 40 to 65. If people would make ten more payments and not only five, one goal of ten or fifteen reaches more of them in most countries.</li>
     <li><strong>Main card.</strong> Here no goal reaches most customers. A low one pays for habits, a high one is out of reach. In Germany the best single goal has 19 of 100 within reach, the personal goal 30. The personal goal is ahead in all 19 countries. If people differ only half as much as in the diaries, it is ahead in 11 of them, in Germany only just.</li>
-    <li><strong>What is open.</strong> Within reach does not mean that people will do it. A large trial in Mexico used personal goals, but only for customers who used their debit card little. Even there the larger cash reward mostly moved those who used it more. So I would test this before I recommend it.</li>
+  </ul>
+  <p class="wide">In Germany the middle column matters. The Bundesbank found that 90 of 100 people with a current account have a girocard and 25 a Visa Debit card. So most people with a Visa Debit card have a girocard too. On average the German columns are occasional, light and frequent users in the groups of a Visa consulting paper on debit cards.</p>
+</section>
+
+<section class="plan" id="plan" aria-labelledby="plan-title">
+  <h2 id="plan-title">A plan for one bank</h2>
+  <p class="wide">A personal goal needs a number for every customer. Five goals are easier to run. The bank sorts its customers by their average of the last three months and gives each group its own goal. In all 19 countries this puts at least as many main card and second card customers within reach as personal goals do. On main cards it pays for more habits.</p>
+  <p class="where"><label for="plan-country">Cardholders in</label> <select id="plan-country"></select> <label for="plan-use">with a</label> <select id="plan-use"><option value="1" selected>main card</option><option value="0.3">second card</option><option value="0.1">quiet card</option></select><label for="plan-most">, if they would make up to</label> <select id="plan-most"><option>3</option><option selected>5</option><option>7</option><option>10</option></select> more payments</p>
+  <p class="says" id="plan-says" role="status"></p>
+  <table class="fits">
+    <caption>Of 100 customers of the bank. For each group the goal that the most of them could still reach</caption>
+    <thead><tr><th scope="col">Payments a month before</th><th scope="col"><span class="own" hidden>Customers, any unit</span><span class="paper">Customers</span></th><th scope="col">Goal a month</th><th scope="col">Within reach</th><th scope="col">Already there</th></tr></thead>
+    <tbody id="plan-rows"></tbody>
+  </table>
+  <p><button type="button" id="plan-toggle">Put in a bank’s own customers</button></p>
+  <ul class="wide">
+    <li><strong>What is open.</strong> Within reach does not mean that people will do it. A large trial in Mexico used personal goals, but only for customers who used their debit card little. Even there the larger cash reward mostly moved those who used it more. So I would test five goals against personal goals before I recommend one.</li>
     <li><strong>Every card.</strong> Ask for a smallest amount per payment, so that nobody reaches the goal with top-ups of one euro. In a French deal forum people have been <a href="https://www.dealabs.com/discussions/petits-paiements-recurrents-pour-carte-bancaire-gratuite-boursobank-fortuneo-2866460">sharing such small payments</a> since 2024. Keep a group without a bonus, or you cannot tell the bonus from growth that comes anyway.</li>
   </ul>
-  <p class="wide">In Germany the middle column matters. The Bundesbank found that 90 of 100 people with a current account have a girocard and 25 a Visa Debit card. So most people with a Visa Debit card have a girocard too. My estimate counts every card, and a bank has to pick the column for its own customers. On average the German columns are occasional, light and frequent users in the groups of a Visa consulting paper on debit cards.</p>
 </section>
 
 <section class="coupon" id="bonus" aria-labelledby="bonus-title">
@@ -198,11 +213,11 @@
 
   <h2>How I would test it with a bank</h2>
   <p>The first step needs no campaign. The bank counts last month’s card payments per customer, and the five groups go into the table above. If its numbers are far from the diaries, use the bank’s and drop mine. For the personal goal I would also write down each customer’s usual month once, before the test, because the goal would otherwise rise with every good month.</p>
-  <p>Then run two rules against a control group for three months, with groups at least as large as the last figure under What the money buys. Each rule is judged by the bonus paid per new payment, measured against the control group. The better rule is the one that pays less. It also has to pay less than a new payment is worth to the bank, and interchange alone sets a high bar. The model says the new habit would have to last 21 months under the personal goal and 35 months under the flat bonus. If neither rule passes, I would stop both. I would also watch customers with more than 20 payments a month, because a personal goal is hardest on them. Keep counting for three months after the last payout, since a habit that ends with the bonus never pays it back. The control group matters because card use grows by itself. Debit card payments inside Austria rose 8.7% in 2025.</p>
+  <p>Then run two rules against a control group for three months, with groups large enough for the rule that needs more customers. In the Austrian example that is about 48,000 for the personal goal and 18,000 for the flat bonus. Telling the two rules apart takes even more. Each rule is judged by the bonus paid per new payment, measured against the control group. The better rule is the one that pays less. It also has to pay less than a new payment is worth to the bank, and interchange alone sets a high bar. The model says the new habit would have to last 21 months under the personal goal and 35 months under the flat bonus. If neither rule passes, I would stop both. I would also watch customers with more than 20 payments a month, because a personal goal is hardest on them. Keep counting for three months after the last payout, since a habit that ends with the bonus never pays it back. The control group matters because card use grows by itself. Debit card payments inside Austria rose 8.7% in 2025.</p>
 
   <h2>What this does not know</h2>
   <ul>
-    <li>Every customer gets the same share of payments on the bank’s card. Real customers differ. If 30 of 100 German customers used the card for everything and the others never, 19 would already make ten payments a month and not 8. That is why customers have to be sorted first.</li>
+    <li>Every customer gets the same share of payments on the bank’s card. Real customers differ. If 30 of 100 German customers used the card for everything and the others never, 19 would already make ten payments a month and not 8. That is why the plan sorts customers first and takes a bank’s own numbers.</li>
     <li>If people differ only half as much as in the diaries, the personal goal beats every single goal on a main card in 11 of 19 countries. Germany is one of them, but only just with 27 against 26. In the other eight one goal of 21 to 31 payments has at least as many customers within reach, but 43 or more of 100 are already there.</li>
     <li>No bank and no customer has tested this page. The share of customers who change is your assumption, not a forecast.</li>
     <li>The trial in Mexico paid much more, 60 or 300 pesos. It is open whether any of these rules reaches people who mostly pay cash.</li>

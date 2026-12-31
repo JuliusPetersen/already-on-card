@@ -54,9 +54,6 @@ GOALS = [
     ("BoursoBank", "FR", 1, 1, ANY, 9, "BoursoBank in France drops a \u20ac9 monthly fee for its Ultim card for 1 card payment a month.",
      "https://www.boursobank.com/banque/compte-bancaire"),
 ]
-FIT_GOALS = [3, 5, 10, 15, 20]
-FIT_STEP = 5  # assumption: how many more payments a month are within reach
-FIT_USES = [0.1, SECOND, 1]  # a quiet card, a second card, a main card
 # SIX and University of St. Gallen, Understanding Swiss Payment Preferences, 2022, figure 11. Percent of cardholders by
 # average card payments in shops per month, September 2020 to September 2021, only cards used in every month.
 SWISS = [("1 to 5", 5, 10.8), ("6 to 10", 10, 18.9), ("11 to 20", 20, 33.0), ("21 to 50", 50, 34.0), ("more than 50", 10**6, 3.2)]
@@ -75,23 +72,6 @@ def spread():
     return rows
 
 
-def fits():
-    """Which goal fits a card, by how many of a customer's card payments run on it. Per country and use: the average
-    card payments a month on that card, and for each goal the share of customers who are already there and the share
-    who could still reach it with a few more payments."""
-    rules = [{"type": "reach", "amount": 1, "goal": g, "minSize": ANY, "places": [True] * 6} for g in FIT_GOALS]
-    rules.append({"type": "own", "amount": 1, "plus": 0.3, "minSize": ANY, "places": [True] * 6})
-    codes = json.loads((PUBLIC / "data" / "index.json").read_text())["countries"]
-    run = ("uses.map(function (y) { return rules.map(function (r) { var x = Model.run(d, r, {react: 1, yours: y}, {most: most});"
-           "return [x.full, x.paid - x.full, x.cardBefore]; }); })")
-    out = {}
-    for c in codes:
-        by_use = js(run, d=json.loads((PUBLIC / "data" / f"{c}.json").read_text()), rules=rules, uses=FIT_USES, most=FIT_STEP)
-        out[c] = {"average": [round(x[0][2], 1) for x in by_use],
-                  **{k: [[round(x[i][n], 4) for x in by_use] for i in range(len(rules))] for n, k in enumerate(("there", "can"))}}
-    return {"goals": FIT_GOALS, "step": FIT_STEP, "countries": out}
-
-
 def results():
     countries = {c: json.loads((PUBLIC / "data" / f"{c}.json").read_text()) for c in {o[1] for o in GOALS}}
     places = [True] * 6
@@ -104,7 +84,6 @@ def results():
                    "main": round(main, 5), "second": round(second, 5)}
                   for (b, c, _, _, size, euros, note, url), g, (main, second) in zip(GOALS, goals, shares)],
         "spread": spread(),
-        "fits": fits(),
     }
 
 

@@ -76,8 +76,12 @@ select:hover, input[type="number"]:hover { background: var(--stock); }
 .warn { margin: 0; padding-left: 14px; border-left: 4px solid var(--stamp); }
 
 .money, .compare { padding-top: 46px; }
-.advice { padding: 0 0 40px; }
-.advice .where { margin: 0 0 4px; }
+.advice, .plan { padding: 0 0 40px; }
+.advice .where, .plan .where { margin: 0 0 4px; }
+.plan .fits th:nth-child(n+2), .plan .fits td { width: auto; }
+.plan .fits .total > * { border-top: 2px solid var(--ink); }
+.plan .says { margin-top: 14px; }
+.plan .fits input { width: 6em; max-width: 100%; text-align: right; }
 .fits { max-width: 44em; margin-bottom: 20px; }
 .fits th:nth-child(n+2), .fits td { width: 24%; padding-right: 12px; }
 .fits small { display: block; font-weight: 400; font-size: .87rem; line-height: 1.35; }

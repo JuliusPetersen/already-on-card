@@ -11,6 +11,7 @@
     personal: { type: "own", amount: 1, plus: 30, size: 2, place: "all", react: 20, yours: 100,
       note: "The goal is 30% above the average of the customer\u2019s own last three months, and at least four payments. A bank in Mexico tested goals like this on customers who used their debit card little." }
   };
+  var FIT_GOALS = [3, 5, 10, 15, 20], USES = [0.1, 0.3, 1], PERSONAL = "30% above the own usual month", planInputs = [];
   var SEGMENTS = ["none", "1 to 2", "3 to 10", "11 to 20", "more than 20"];
   var COUNT = /^\d+(\.\d+)?(-\d+(\.\d+)?){4}$/;
   var index, evidence, data = {}, state = null, counting = false, offered = false, rangeTimer = 0, speechTimer = 0, request = 0, heldScale = 0, shown = null;
@@ -186,7 +187,7 @@
   function variants(s) {
     var fall = index.cashShare[s.country], list = [];
     if (!s.count && fall && fall[1] < fall[0]) list.push(["cash use has fallen since 2024 as in the ECB\u2019s 2026 survey", simulate(s, { less: 1 - fall[1] / fall[0] })]);
-    if (!s.count && s.yours > 70) list.push(["only 70 of 100 card payments are made with your bank\u2019s card", simulate(Object.assign({}, s, { yours: 70 }))]);
+    if (!s.count && !offered && s.yours > 70) list.push(["only 70 of 100 card payments are made with your bank\u2019s card", simulate(Object.assign({}, s, { yours: 70 }))]);
     if (s.type === "own") list.push(["a customer\u2019s months hardly differ", simulate(s, { swing: 0 })]);
     list.push(["only half of the differences between customers are lasting habits", simulate(s, { lasting: 0.5 })]);
     if (!s.count) list.push(["all customers have the same habits", simulate(s, { alike: true })]);
@@ -358,20 +359,76 @@
 
   /* which goal fits which card: the frame marks the goal that most customers could still reach */
   function drawFits() {
-    var fits = evidence.fits, c = fits.countries[$("fits-country").value], names = fits.goals.map(function (g) { return g + " payments"; }).concat("30% above the own usual month");
-    var pick = c.average.map(function (_, use) { return c.can.reduce(function (best, x, i) { return x[use] > c.can[best][use] ? i : best; }, 0); });
-    $("fits").replaceChildren.apply($("fits"), names.map(function (name, i) {
-      var tr = row([name].concat(c.can[i].map(hundred)));
-      pick.forEach(function (p, use) {
-        var note = document.createElement("small");
-        note.textContent = hundred(c.there[i][use]) + " there";
-        tr.children[use + 1].appendChild(note);
-        if (p === i) tr.children[use + 1].className = "pick";
-      });
-      return tr;
-    }));
-    c.average.forEach(function (x, use) { $("fits-" + use).textContent = "about " + whole(x) + " a month"; });
+    var code = $("fits-country").value, most = Number($("fits-most").value);
+    return load(code).then(function () {
+      if (code !== $("fits-country").value) return;
+      var uses = USES.map(function (yours) { return Model.plan(data[code], { yours: yours }, { most: most }); });
+      var cell = function (p, i) { return i < FIT_GOALS.length ? [p.can[FIT_GOALS[i]], p.there[FIT_GOALS[i]]] : [p.own.can, p.own.there]; };
+      var names = FIT_GOALS.map(function (g) { return g + " payments"; }).concat(PERSONAL);
+      var pick = uses.map(function (p) { return names.reduce(function (best, _, i) { return cell(p, i)[0] > cell(p, best)[0] ? i : best; }, 0); });
+      $("fits").replaceChildren.apply($("fits"), names.map(function (name, i) {
+        var tr = row([name].concat(uses.map(function (p) { return hundred(cell(p, i)[0]); })));
+        uses.forEach(function (p, use) {
+          var note = document.createElement("small");
+          note.textContent = hundred(cell(p, i)[1]) + " there";
+          tr.children[use + 1].appendChild(note);
+          if (pick[use] === i) tr.children[use + 1].className = "pick";
+        });
+        return tr;
+      }));
+      uses.forEach(function (p, use) { $("fits-" + use).textContent = "about " + whole(p.average) + " a month"; });
+    });
   }
+
+  function redrawFits() { drawFits().catch(function () { $("fits").textContent = "The diary data did not load."; }); }
+
+  /* one goal for each customer group, from the diaries or from a bank's own customers */
+  function drawPlan() {
+    var code = $("plan-country").value;
+    return load(code).then(function () {
+      if (code !== $("plan-country").value) return;
+      var own = planInputs.length ? planInputs.map(function (i) { return limit(i.value, 0, 1e9, 0); }) : null;
+      var use = { yours: Number($("plan-use").value) }, options = { most: Number($("plan-most").value) };
+      var p = Model.plan(data[code], use, options, own), some = Boolean(p);
+      p = p || Model.plan(data[code], use, options);
+      var body = $("plan-rows"), few = function (g) { return !some || !g.share || g.people < 100; };
+      var cells = p.groups.map(function (g, i) {
+        return [SEGMENTS[i], own ? "" : hundred(g.share), few(g) ? "too few" : g.goal, few(g) ? "" : hundred(g.can), few(g) ? "" : hundred(g.there)];
+      });
+      var sum = function (name, goal, x) { return [name, "", goal, some ? hundred(x.can) : "", some ? hundred(x.there) : ""]; };
+      var rows = cells.map(function (c) { return row(c); }).concat([
+        row(sum("Five goals together", "", p.sorted), "total"),
+        row(sum("One goal for everybody", some ? p.one : "", { can: p.can[p.one], there: p.there[p.one] })),
+        row(sum("Personal goals", "30% more", p.own))]);
+      if (own && body.contains(planInputs[0])) rows.forEach(function (r, i) { // somebody is typing, so the inputs stay where they are
+        Array.prototype.forEach.call(r.children, function (c, j) { if (j !== 1 || i >= own.length) body.children[i].children[j].textContent = c.textContent; });
+      });
+      else {
+        if (own) planInputs.forEach(function (input, i) { rows[i].children[1].appendChild(input); });
+        body.replaceChildren.apply(body, rows);
+      }
+      $("plan-says").textContent = !some ? "Type how many customers are in each group." :
+        "Five goals put " + hundred(p.sorted.can) + " of 100 customers within reach, personal goals " + hundred(p.own.can) + " and one goal for everybody " + hundred(p.can[p.one]) + ".";
+    });
+  }
+
+  function togglePlan() {
+    var on = !planInputs.length, shares = [];
+    if (on) shares = Model.plan(data[$("plan-country").value], { yours: Number($("plan-use").value) }).groups.map(function (g) { return Math.round(100 * g.share); });
+    planInputs = shares.map(function (x, g) {
+      var i = document.createElement("input");
+      i.type = "number"; i.min = 0; i.step = "any"; i.value = x; i.inputMode = "decimal";
+      i.setAttribute("aria-label", "Customers with " + SEGMENTS[g] + " card payments a month");
+      i.addEventListener("input", redrawPlan);
+      return i;
+    });
+    document.querySelectorAll(".plan .own").forEach(function (e) { e.hidden = !on; });
+    document.querySelectorAll(".plan .paper").forEach(function (e) { e.hidden = on; });
+    $("plan-toggle").textContent = on ? "Go back to the diaries" : "Put in a bank\u2019s own customers";
+    drawPlan().then(function () { if (on) planInputs[0].focus(); });
+  }
+
+  function redrawPlan() { drawPlan().catch(function () { $("plan-says").textContent = "The diary data did not load. Check your connection and reload the page."; }); }
 
   function linkOffers() {
     evidence.goals.forEach(function (o, i) {
@@ -429,13 +486,16 @@
     var j = index = files[0];
     evidence = files[1];
     Object.keys(j.countries).forEach(function (code) {
-      ["country", "fits-country"].forEach(function (id) { $(id).add(new Option(j.countries[code].name + (j.countries[code].estimate ? " (estimate)" : ""), code)); });
+      ["country", "fits-country", "plan-country"].forEach(function (id) { $(id).add(new Option(j.countries[code].name + (j.countries[code].estimate ? " (estimate)" : ""), code)); });
     });
-    $("fits-country").value = "DE";
-    $("fits-country").addEventListener("change", drawFits);
+    ["fits-country", "plan-country"].forEach(function (id) { $(id).value = "DE"; });
+    ["fits-country", "fits-most"].forEach(function (id) { $(id).addEventListener("change", redrawFits); });
+    ["plan-country", "plan-use", "plan-most"].forEach(function (id) { $(id).addEventListener("change", redrawPlan); });
+    $("plan-toggle").addEventListener("click", togglePlan);
     fillChecks();
     drawOffers();
-    drawFits();
+    redrawFits();
+    redrawPlan();
     linkOffers();
     start();
     window.addEventListener("hashchange", start);

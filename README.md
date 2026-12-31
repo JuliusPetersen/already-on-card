@@ -17,11 +17,13 @@ Bold is the goal that the most customers could still reach. On a main card no go
 
 In Germany the middle column matters, because 90 of 100 people with a current account have a girocard and 25 have a Visa Debit card.
 
+A personal goal needs a number for every customer. Five goals are easier to run. The bank sorts its customers by their average of the last three months and gives each group its own goal. On a German main card that puts 34 of 100 customers within reach, personal goals 30 and one goal for everybody 19. The price is that 42 are already there and not 22. In all 19 countries five goals reach at least as many main card and second card customers as personal goals do. The page makes this plan from the diaries or from a bank's own customers.
+
 You can also test any other card bonus. The page uses public payment diaries from 18 countries and an estimate for Germany, so a consultant or card manager can use it before a bank shares data. A card network sees the payments on its own cards. The diaries also show the cash payments in shops that take cards. Once the bank has counted its customers, its own five numbers replace the diaries.
 
 Live page: https://already-on-card.bot-pulse.workers.dev
 
-You load one of the 19 offers or write the bonus as a sentence, for example 10 cents for each card payment of €10 or more, from payment 1 to payment 10 in a month. The page then shows
+You load one of the 19 offers or write the bonus as a sentence, for example 10 cents for each card payment of €10 or more, from payment 1 to payment 10 in a month. For your own bonus the page then shows
 
 - how many of 100 customers would get the full bonus without changing anything
 - what the bonus costs before anyone changes, and which customers that money goes to
@@ -53,9 +55,9 @@ The first model let customers move payments that earned them nothing, which made
 
 ## Decisions
 
-- **The goal follows the use of the card.** Every offer is shown for a main card and for a card that gets only 30 of 100 card payments. The table that matches goals and cards needs no guess about how many people react. That five more payments are within reach is my assumption. With three, seven or ten the personal goal still wins on a main card, if people differ as much as in the diaries. The tool uses the same limit of five.
+- **The goal follows the use of the card.** Every offer is shown for a main card and for a card that gets only 30 of 100 card payments. The tables that match goals and cards need no guess about how many people react. That five more payments are within reach is my assumption. With three, seven or ten the personal goal still wins on a main card, if people differ as much as in the diaries. The tool uses the same limit of five.
 - **Real offers get no cost figures.** They have conditions the model does not know, such as a salary on the account or a new contract. For them the page only says how many people already make that many card payments.
-- **Everybody uses the card to the same degree.** In a real portfolio some use it for everything and others never. If 30 of 100 German customers used it for everything and the others never, 19 would already make ten payments a month and not 8. So customers have to be sorted first.
+- **Everybody uses the card to the same degree.** In a real portfolio some use it for everything and others never. If 30 of 100 German customers used it for everything and the others never, 19 would already make ten payments a month and not 8. So the plan sorts customers first and takes a bank's own numbers.
 - **One day is not a month.** Everything that makes two payments on the same day alike counts as a lasting habit. That makes customers look as different as the diaries allow. The page also shows the result if only half of that is habit, and the opposite case, in which all customers behave alike.
 - **The reaction is a slider, not a forecast.** The default is 20 of 100 customers among those who can still earn more. For the Austrian rule that means 2.4% more card payments. Next to it stand two field results. The trial in Mexico used goals above the own usual level, but only for customers who used their debit card little. The pilot in the US asked for ten payments a month.
 - **Rules are compared at the same maximum payout per customer**, and first by what they cost before anyone reacts, because that part needs no guess. A goal that is harder to reach always looks better there, so the table also shows the new payments each rule brings under the same assumed reaction.

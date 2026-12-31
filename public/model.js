@@ -179,6 +179,47 @@ var Model = (function () {
     return summary(bins, r.n, r.volume);
   }
 
+  /* Which goal has the most customers within reach, for each of GROUPS and for everybody. Customers are sorted by their
+     average of the last three months, the number a personal goal starts from. One pass over the same customers as run().
+     guess: {yours}, options: {n, seed, lasting, most, goals: fixed goals per group instead of the best ones}, count: a bank's own customers per group */
+  function plan(data, guess, options, count) {
+    options = options || {};
+    var n = options.n || 20000, seed = options.seed || 7, most = options.most || WITHIN_REACH, top = 40;
+    var v = volume(data, { places: data.card.map(function () { return true; }), minSize: 0 }), all = v.card + v.cash;
+    var who = customers(data, v.card / all, n, seed, false, options.lasting || 1);
+    var rnd = random(seed + 1), swings = random(seed + 2), groups = GROUPS.map(function () {
+      return { people: 0, sum: 0, there: new Float64Array(top + 2), can: new Float64Array(top + 2), own: { there: 0, can: 0 } };
+    });
+    for (var i = 0; i < n; i++) {
+      var month = DAYS * all * who.pace[i];
+      var onCard = poisson(month * who.habit[i], rnd()), other = poisson(month * (1 - who.habit[i]), rnd());
+      var uMine = rnd(), uUsual = rnd(); rnd();
+      var mine = binomial(onCard, guess.yours, uMine), reach = Math.min(other + onCard - mine, most);
+      var usual = month / Math.max(0.2, gamma(1 / (SWING * SWING), swings) * SWING * SWING);
+      usual = poisson(3 * usual * who.habit[i] * guess.yours, uUsual) / 3;
+      var goal = Math.max(GOAL_FLOOR, Math.ceil(usual * 1.3 - 1e-9));
+      var g = groups[groupOf(Math.round(usual))];
+      g.people++; g.sum += mine;
+      for (var k = 1; k <= Math.min(mine, top); k++) g.there[k]++;
+      for (k = mine + 1; k <= Math.min(mine + reach, top); k++) g.can[k]++;
+      if (mine >= goal) g.own.there++; else if (goal <= mine + reach) g.own.can++;
+    }
+    var known = count ? count.reduce(function (t, c, g) { return t + (groups[g].people ? c : 0); }, 0) : n;
+    if (!(known > 0)) return null;
+    var total = { there: new Float64Array(top + 2), can: new Float64Array(top + 2), own: { there: 0, can: 0 }, average: 0 };
+    var out = groups.map(function (g, j) {
+      var w = !g.people ? 0 : count ? count[j] / known / g.people : 1 / n, best = 1;
+      for (var k = 1; k <= top; k++) { total.there[k] += w * g.there[k]; total.can[k] += w * g.can[k]; if (g.can[k] > g.can[best]) best = k; }
+      if (options.goals) best = options.goals[j];
+      total.own.there += w * g.own.there; total.own.can += w * g.own.can; total.average += w * g.sum;
+      return { people: g.people, share: w * g.people, goal: best, there: w * g.there[best], can: w * g.can[best], own: { there: w * g.own.there, can: w * g.own.can } };
+    });
+    var one = 1;
+    for (var k = 1; k <= top; k++) if (total.can[k] > total.can[one]) one = k;
+    return { groups: out, one: one, there: total.there, can: total.can, own: total.own, average: total.average,
+      sorted: { there: out.reduce(function (t, g) { return t + g.there; }, 0), can: out.reduce(function (t, g) { return t + g.can; }, 0) } };
+  }
+
   /* 90% range from the redrawn copies of the diaries. It holds survey chance only, not the assumptions. */
   function range(data, rule, guess, pick, options) {
     var values = data.copies.map(function (copy, i) {
@@ -190,5 +231,5 @@ var Model = (function () {
     return [values[Math.floor(0.05 * (values.length - 1))], values[Math.ceil(0.95 * (values.length - 1))]];
   }
 
-  return { run: run, counted: counted, range: range, GROUPS: GROUPS, volume: volume, poisson: poisson, binomial: binomial, random: random, gamma: gamma, INTERCHANGE: INTERCHANGE, SWING: SWING };
+  return { run: run, counted: counted, plan: plan, range: range, GROUPS: GROUPS, volume: volume, poisson: poisson, binomial: binomial, random: random, gamma: gamma, INTERCHANGE: INTERCHANGE, SWING: SWING };
 })();
