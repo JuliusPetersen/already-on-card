@@ -269,7 +269,8 @@
     shown = r;
     $("copied").textContent = "";
     document.querySelectorAll("[data-for]").forEach(function (e) { e.hidden = e.dataset.for !== s.type; });
-    $("legend-full").textContent = s.type === "each" ? "Earns the full bonus already" : "Earns the bonus already";
+    document.querySelectorAll(".paid-out").forEach(function (e) { e.hidden = offered; });
+    $("legend-full").textContent = offered ? "Already makes that many" : s.type === "each" ? "Earns the full bonus already" : "Earns the bonus already";
     clearTimeout(rangeTimer);
     document.querySelectorAll(".field, .money, .compare").forEach(function (e) { e.hidden = !r; });
     if (!r) return say("The diaries have none of these payments.", "Choose another shop type or a smaller amount.");
@@ -279,7 +280,7 @@
     var count = r.full ? hundred(r.full) : "none";
     var headline = count[0].toUpperCase() + count.slice(1) + " of 100 customers " + (s.count ? "of this bank" : "in " + home(s).name) + " would earn " + (s.type === "each" ? "the full" : "this") + " bonus without changing anything.";
     if (offered) headline = count[0].toUpperCase() + count.slice(1) + " of 100 cardholders in " + home(s).name + " already make " + s.goal + " card payment" + (s.goal > 1 ? "s" : "") + " a month.";
-    var base = s.count ? "This uses the bank\u2019s own count. Inside each group the payments are spread as in the diaries." : s.yours === 100 ? "This assumes that customers use only this bank\u2019s card." : "This assumes that " + s.yours + " of 100 card payments are made with this bank\u2019s card.";
+    var base = offered ? "This counts every card payment of a person, with any card." : s.count ? "This uses the bank\u2019s own count. Inside each group the payments are spread as in the diaries." : s.yours === 100 ? "This assumes that customers use only this bank\u2019s card." : "This assumes that " + s.yours + " of 100 card payments are made with this bank\u2019s card.";
     say(headline, unpaid ? "Nobody comes close enough to this goal, even with the bonus. Try a smaller goal." : base);
     drawField(r, s); drawSegments(r); warnings(r, s);
     if (!unpaid) drawMoney(r, s);

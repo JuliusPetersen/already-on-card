@@ -31,7 +31,7 @@ def rule(**k):
     return {"type": "each", "amount": 0.1, "from": 1, "to": 10, "goal": 10, "plus": 0.3, "minSize": 2, "places": ALL, **k}
 
 
-def second_opinion(data, r, react, yours=1.0, swing=0.3, n=400_000, seed=5, most=10):
+def second_opinion(data, r, react, yours=1.0, swing=0.3, n=400_000, seed=5, most=5):
     """The same month, simulated with numpy instead of model.js."""
     rng = np.random.default_rng(seed)
     keep = np.array(r["places"])
@@ -229,7 +229,7 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
   .then(function () { take("personal"); location.hash = "#country=HR&type=reach&amount=5&goal=8&size=0&place=5"; listeners.hashchange(); return wait(50); })
   .then(function () { take("link"); out[3].place = document.getElementById("place").value;
     document.getElementById("offers").children[2].children[1].children[0].onclick(); return wait(50); })
-  .then(function () { take("offer"); location.hash = "#country=AT&type=reach&amount=1&goal=10&size=0&place=all&count=5-5-0-0-0"; listeners.hashchange(); return wait(50); })
+  .then(function () { take("offer"); location.hash = "#country=AT&type=reach&amount=1&goal=5&size=0&place=all&count=5-5-0-0-0"; listeners.hashchange(); return wait(50); })
   .then(function () { take("count"); location.hash = "#country=DE&type=reach&amount=1&goal=5&size=0&place=all"; listeners.hashchange(); return wait(50); })
   .then(function () { take("germany"); show(JSON.stringify(out)); });""")
         views = {v["name"]: v for v in run_script(code)}
@@ -261,7 +261,7 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
                 self.assertIsNone(quoted, "a personal goal is not compared with itself")
             else:
                 self.assertEqual(["€" + x for x in quoted.groups()], [current[2], personal[2]])
-        self.assertEqual(views["austria"]["rules"][0][1:], ["58", "€0.76", "48", "€1.68"])
+        self.assertEqual(views["austria"]["rules"][0][1:], ["58", "€0.76", "35", "€2.27"])
 
     def test_estimate_for_germany(self):
         """Its payments add up to the Bundesbank's totals, and the saved file is the one the code makes."""
@@ -298,13 +298,16 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
     def test_personal_goal_against_every_single_goal(self):
         """On a main card, for goals of 1 to 40 payments: more people within reach in all countries, and in 11 if people differ half as much."""
         code = ("(function () { r.goal = 0; var see = function (type, goal, o) { r.type = type; r.goal = goal; var x = Model.run(d, r, {react: 1, yours: 1}, o); return [x.paid - x.full, x.full, goal]; };"
-                "return [{most: 3}, {most: 5}, {most: 7}, {most: 10}, {most: 5, lasting: 0.5}].map(function (o) { o.n = o.lasting ? 20000 : 5000; var best = [0]; for (var g = 1; g <= 40; g++) { var x = see('reach', g, o); if (x[0] > best[0]) best = x; }"
+                "return [{most: 3}, {most: 5}, {most: 7}, {most: 10}, {most: 5, lasting: 0.5}].map(function (o) { o.n = o.lasting || o.most === 5 ? 20000 : 5000; var best = [0]; for (var g = 1; g <= 40; g++) { var x = see('reach', g, o); if (x[0] > best[0]) best = x; }"
                 "return [see('own', 0, o)[0], best]; }); })()")
         lost = {}
         for c in INDEX["countries"]:
             *full, half = js(code, d=country(c), r=rule(amount=1, minSize=0))
             for own, best in full:
                 self.assertGreater(own, best[0], c)
+            if c == "DE":
+                self.assertIn(f"but only just with {round(100 * half[0])} against {round(100 * half[1][0])}", self.html)
+                self.assertIn(f"the best single goal has {round(100 * full[1][1][0])} of 100 within reach, the personal goal {round(100 * full[1][0])}.", self.html)
             if half[0] <= half[1][0]:
                 lost[c] = half[1]
         self.assertEqual(len(lost), 8)
@@ -315,6 +318,9 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
 
     def test_second_card_if_people_stretch_further(self):
         """With ten more payments within reach, one goal of ten or fifteen beats the personal goal in most countries."""
+        fits = json.loads((PUBLIC / "data" / "evidence.json").read_text())["fits"]["countries"]
+        own = {c: round(100 * x["can"][-1][1]) for c, x in fits.items()}
+        self.assertIn(f"puts {own.pop('DE')} of 100 within reach, elsewhere {min(own.values())} to {max(own.values())}.", self.html)
         code = ("(function () { var see = function (type, goal) { r.type = type; r.goal = goal; var x = Model.run(d, r, {react: 1, yours: 0.3}, {most: 10}); return x.paid - x.full; };"
                 "return Math.max(see('reach', 10), see('reach', 15)) > see('own', 0); })()")
         self.assertGreater(sum(js(code, d=country(c), r=rule(amount=1, minSize=0)) for c in INDEX["countries"]), 12)
