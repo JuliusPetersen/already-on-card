@@ -219,7 +219,7 @@ class Page(unittest.TestCase):
         middle = {k: round(100 * sorted(o[k] for o in goals)[len(goals) // 2]) for k in ("main", "second")}
         banks, countries = {names.get(o["bank"], o["bank"]) for o in goals}, {o["country"] for o in goals}
         self.assertEqual((len(goals), len(banks), len(countries)), (19, 17, 8))
-        for text in ("19 bank offers in eight euro countries", "What 17 banks ask for", f"{middle['main']} of 100 cardholders already pay by card that often", f"the middle value is {middle['second']}.", "Ten of them ask for three a month or fewer"):
+        for text in ("19 bank offers in eight euro countries", "What 17 banks ask for", f"{middle['main']} of 100 cardholders already pay by card that often", f"the median is {middle['second']}.", "Ten of them ask for three a month or fewer"):
             self.assertIn(text, self.html)
         self.assertEqual([o["goal"] for o in goals], sorted((o["goal"] for o in goals), reverse=True))  # the table groups neighbours
         self.assertTrue(all(o["main"] > 0.5 for o in goals))
@@ -259,10 +259,11 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
         self.assertEqual(german["there"][1][3], already + " there")  # the table uses the same model
         model = js("Model.plan(d, {yours: 1}, {most: 5})", d=country("DE"))
         for shown, k in zip(plan["rows"][5:], ("own", "percent", "sorted")):
-            self.assertEqual(shown[2:], [hundred(model[k]["can"]), hundred(model[k]["there"]), str(round(100 * model[k]["moved"]))])
+            self.assertEqual(shown[2:], [hundred(model[k]["can"]), hundred(model[k]["there"]), str(round(100 * model[k]["moved"])), f"€{(model[k]['there'] + 0.2 * model[k]['can']) / (0.2 * model[k]['moved']):.2f}"])
         self.assertEqual(plan["rows"][7][0], "One goal per group, " + ", ".join(str(g["goal"]) for g in model["groups"]))
         self.assertEqual(plan["rows"][8][0], f"One goal for everybody, {model['one']}")
-        self.assertEqual(plan["says"], f"3 more than usual is within reach of {plan['rows'][5][2]} of 100 customers. {plan['rows'][5][3]} would get the bonus without changing anything.")
+        cost = [(sum(g["own"]["there"] + 0.2 * g["own"]["can"] for g in part) / (0.2 * sum(g["own"]["moved"] for g in part))) for part in (model["groups"][:3], model["groups"][3:])]
+        self.assertEqual(plan["says"], f"3 more than usual costs the bank €{cost[0]:.2f} per new payment from customers with up to ten payments a month and €{cost[1]:.2f} per new payment from customers with more than ten.")
         self.assertFalse(views["austria"]["austriaHidden"])
         self.assertTrue(german["austriaHidden"] and views["personal"]["austriaHidden"])
         self.assertEqual(german["headline"], f"{already} of 100 customers in Germany would earn this bonus without changing anything.")
@@ -326,7 +327,7 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
     def test_three_more_than_usual(self):
         """The advice on the page, for second and main cards in every country. Single goals run from 1 to 40."""
         code = "[0.3, 1].map(function (y) { return [1, 0.5].map(function (l) { var p = Model.plan(d, {yours: y}, {lasting: l}); return [p.own, p.fixed[p.one], p.percent, p.sorted]; }); })"
-        lost = [[], []]
+        lost, german = [[], []], []
         for c in INDEX["countries"]:
             for use, (full, half) in enumerate(js(code, d=country(c))):
                 own, one, percent, five = full
@@ -338,14 +339,51 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
                 self.assertEqual(own["there"] > percent["there"], bool(use), c)  # more habits only on main cards
                 if half[0]["can"] <= half[1]["can"]:
                     lost[use].append(c)
-                if c == "DE" and use:
-                    self.assertIn(f"in Germany {hundred(own['there'])} against {hundred(percent['there'])} of 100.", self.html)
-                    self.assertIn(f"it would pay {hundred(five['there'])} of 100 main card customers for a habit, and three more than usual {hundred(own['there'])}.", self.html)
-                    second = js(code, d=country(c))[0][0]
-                    self.assertIn(f"within reach of {hundred(second[0]['can'])} of 100 customers on a second card and {hundred(own['can'])} on a main card. The best single goal reaches {hundred(second[1]['can'])} and {hundred(one['can'])}.", self.html)
+                if c == "DE":
+                    german.append([hundred(x[k]) for x, k in ((own, "can"), (one, "can"), (five, "there"), (own, "there"))])
+        second, main = german
+        self.assertIn(f"In Germany it is {second[0]} against {second[1]} of 100 on second cards and {main[0]} against {main[1]} on main cards.", self.html)
+        self.assertIn(f"in Germany {main[2]} instead of {main[3]} of 100 on main cards and {second[2]} instead of {second[3]} on second cards.", self.html)
         self.assertEqual((len(lost[0]), len(lost[1]), "DE" in lost[0], "DE" in lost[1]), (6, 1, True, False))
         for text in (self.html, (ROOT / "README.md").read_text()):
             self.assertIn("in 6 of 19 countries on second cards, Germany among them, and in one on main cards.", text)
+
+    def test_ten_payments_a_month(self):
+        """Who should get the goal. Groups 0 to 2 made up to ten payments a month, groups 3 and 4 more."""
+        def halves(c, use, **options):
+            groups = js("Model.plan(d, {yours: y}, o).groups", d=country(c), y=use, o=options)
+            return [{k: sum(g["share"] if k == "share" else g["own"][k] for g in part) for k in ("share", "can", "there", "moved")} for part in (groups[:3], groups[3:])]
+        cost = lambda x: (x["there"] + 0.2 * x["can"]) / (0.2 * x["moved"])
+        for c in INDEX["countries"]:
+            few, many = halves(c, 1)
+            self.assertGreater(many["there"], many["can"], c)
+            self.assertLess(cost(few), cost(many), c)
+        few, many = [{k: hundred(v) for k, v in x.items()} for x in halves("DE", 1)]
+        texts = self.html, (ROOT / "README.md").read_text()
+        for text in texts:
+            self.assertIn(f"{few['share']} of 100", text)
+            self.assertIn(f"Of these {few['share']}, {few['can']} could still get there and {few['there']} would get the bonus without changing anything.", text)
+            self.assertIn(f"{many['can']} of {many['share']} could get there and {many['there']} would get the bonus anyway.", text)
+        self.assertIn(f"nearly everybody, {hundred(halves('DE', 0.3)[0]['share'])} of 100 customers", self.html)
+        half = halves("DE", 1, lasting=0.5)[1]
+        for text in texts:
+            self.assertIn(f"Above it {hundred(half['can'])} of 100 German main card customers could still get there and {hundred(half['there'])} would get the bonus anyway.", text)
+
+    def test_three_or_ten_payments_within_reach(self):
+        """The caveat on German second cards, and why not two more."""
+        for most, ahead in ((3, True), (5, False), (10, True)):
+            p = js("Model.plan(d, {yours: 0.3}, {most: most})", d=country("DE"), most=most)
+            self.assertEqual(p["fixed"][p["one"]]["can"] > p["own"]["can"], ahead, most)
+        two, three = (js("Model.plan(d, {yours: 1}, {step: k}).own", d=country("DE"), k=k) for k in (2, 3))
+        self.assertAlmostEqual(two["can"], three["can"], delta=0.01)
+        self.assertIn(f"{100 * two['moved']:.0f} instead of {100 * three['moved']:.0f} per 100 customers", self.html)
+
+    def test_weaker_reaction_needs_larger_groups(self):
+        """Half as many reactions, about four times as many customers per group."""
+        rules = [rule(type="own", amount=1), rule(amount=0.1)]
+        small, large = (js("rules.map(function (r) { return Model.run(d, r, {react: x, yours: 1}).perGroup; })", d=country("AT"), rules=rules, x=x) for x in (0.1, 0.2))
+        for a, b in zip(small, large):
+            self.assertTrue(3.5 < a / b < 4.5, (a, b))
 
     def test_which_step_brings_the_most_payments(self):
         code = "[0.3, 1].map(function (y) { var best = [0]; for (var k = 1; k <= 9; k++) { var x = Model.plan(d, {yours: y}, {most: most, step: k, n: 8000}).own.moved; if (x > best[0]) best = [x, k]; } return best[1]; })"

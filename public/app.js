@@ -208,7 +208,7 @@
     $("habits").textContent = "Before anyone changes a habit, this bonus costs the bank " + euro(r.habits) + " per customer a month.";
     $("react-out").textContent = s.react + " of 100";
     $("yours-out").textContent = s.yours + " of 100";
-    $("react-help").textContent = "Among those who can still earn more. This setting means " + (lift < 10 ? lift.toFixed(1) : whole(lift)) + "% more payments on your card. A field trial in Mexico with goals above each customer\u2019s own usual level measured 0 to 5% among people who used their debit card little. A pilot at a US bank that asked for ten payments a month measured 19 to 20%.";
+    $("react-help").textContent = "Among those who can still earn more. This setting means " + (lift < 10 ? lift.toFixed(1) : whole(lift)) + "% more payments on your card. A field trial in Mexico with goals above each customer\u2019s own usual level measured 0 to 5% among people who used their debit card little, and about 3 of 100 customers completed the goal. A pilot at a US bank that asked for ten payments a month measured 19 to 20%.";
     $("says").textContent = "With this reaction, \u20ac" + old + " of every \u20ac100 paid out goes to " + (each ? "payments that were on the card anyway." : "customers who would have earned the bonus anyway.");
     var bar = $("bar"), labels = $("bar-labels");
     bar.textContent = labels.textContent = "";
@@ -382,6 +382,9 @@
 
   function redrawFits() { drawFits().catch(function () { $("fits").textContent = "The diary data did not load."; }); }
 
+  /* cost of one new payment with a bonus of €1, if 20 of 100 customers within reach do it */
+  function price(x) { return x.moved > 0 ? euro((x.there + 0.2 * x.can) / (0.2 * x.moved)) : ""; }
+
   /* three payments more than usual, for each customer group, from the diaries or from a bank's own customers */
   function drawPlan() {
     var code = $("plan-country").value;
@@ -392,7 +395,7 @@
       var step = Math.round(limit($("plan-step").value, 1, 20, STEP)), options = { most: Number($("plan-most").value), step: step };
       var p = Model.plan(data[code], use, options, own), some = Boolean(p), body = $("plan-rows");
       p = p || Model.plan(data[code], use, options);
-      var line = function (name, size, x, className) { return row([name, size].concat(some && x ? [hundred(x.can), hundred(x.there), whole(100 * x.moved)] : ["", "", ""]), className); };
+      var line = function (name, size, x, className) { return row([name, size].concat(some && x ? [hundred(x.can), hundred(x.there), whole(100 * x.moved), price(x)] : ["", "", "", ""]), className); };
       var rows = p.groups.map(function (g, i) { return line(SEGMENTS[i], own ? "" : hundred(g.share), g.people < 100 ? null : g.own); }).concat([
         line(step + " more than usual, all groups", "", p.own, "total"),
         line("30% more than usual", "", p.percent),
@@ -406,7 +409,10 @@
         body.replaceChildren.apply(body, rows);
       }
       $("plan-says").textContent = !some ? "Type how many customers are in each group." :
-        step + " more than usual is within reach of " + hundred(p.own.can) + " of 100 customers. " + (p.own.there ? hundred(p.own.there) : "None") + " would get the bonus without changing anything.";
+        step + " more than usual costs the bank " + [["with up to ten payments a month", 0, 3], ["with more than ten", 3, 5]].map(function (part) {
+          var people = 0, sum = p.groups.slice(part[1], part[2]).reduce(function (t, g) { people += g.people; ["there", "can", "moved"].forEach(function (k) { t[k] += g.own[k]; }); return t; }, { there: 0, can: 0, moved: 0 });
+          return people < 100 || !price(sum) ? "" : price(sum) + " per new payment from customers " + part[0];
+        }).filter(Boolean).join(" and ") + ".";
     });
   }
 
