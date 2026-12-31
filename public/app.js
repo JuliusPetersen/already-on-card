@@ -8,10 +8,10 @@
       note: "A bank in Vienna and Lower Austria pays this in loyalty points, as of December 2026. The real rule counts only its own debit card, includes online payments and needs a sign-up. It may also serve other aims." },
     second: { country: "DE", type: "reach", amount: 1, goal: 10, size: 0, place: "all", react: 20, yours: 30,
       note: "A made-up rule for a card that sits next to a girocard. Every customer makes 30 of 100 card payments with it." },
-    personal: { type: "own", amount: 1, plus: 30, size: 2, place: "all", react: 20, yours: 100,
-      note: "The goal is 30% above the average of the customer\u2019s own last three months, and at least four payments. A bank in Mexico tested goals like this on customers who used their debit card little." }
+    personal: { type: "own", amount: 1, plus: 3, size: 2, place: "all", react: 20, yours: 100,
+      note: "The goal is three payments more than the average of the customer\u2019s own last three months. A bank in Mexico tested goals above the usual level on customers who used their debit card little." }
   };
-  var FIT_GOALS = [3, 5, 10, 15, 20], USES = [0.1, 0.3, 1], PERSONAL = "30% above the own usual month", planInputs = [];
+  var FIT_GOALS = [3, 5, 10, 15, 20], USES = [0.1, 0.3, 1], STEP = 3, PERSONAL = "3 more than the own usual month", planInputs = [];
   var SEGMENTS = ["none", "1 to 2", "3 to 10", "11 to 20", "more than 20"];
   var COUNT = /^\d+(\.\d+)?(-\d+(\.\d+)?){4}$/;
   var index, evidence, data = {}, state = null, counting = false, offered = false, rangeTimer = 0, speechTimer = 0, request = 0, heldScale = 0, shown = null;
@@ -50,7 +50,7 @@
       country: $("country").value, type: type,
       amount: limit($(type + "-amount").value, 0.01, 200, 1),
       from: from, to: Math.max(from, Math.round(limit($("to").value, 1, MAX_GOAL, 10))),
-      goal: Math.round(limit($("goal").value, 1, MAX_GOAL, 10)), plus: limit($("plus").value, 5, 200, 30),
+      goal: Math.round(limit($("goal").value, 1, MAX_GOAL, 10)), plus: Math.round(limit($("plus").value, 1, 20, STEP)),
       size: Number($("size").value), place: $("place").value,
       react: Number($("react").value), yours: Number($("yours").value),
       count: counting ? countInputs().map(function (i) { return limit(i.value, 0, 1e9, 0); }) : null
@@ -75,7 +75,7 @@
   }
 
   function toRule(s) {
-    return { type: s.type, amount: s.amount, from: s.from, to: s.to, goal: s.goal, plus: s.plus / 100, minSize: s.size,
+    return { type: s.type, amount: s.amount, from: s.from, to: s.to, goal: s.goal, plus: s.plus, minSize: s.size,
       places: index.places.map(function (_, i) { return s.place === "all" || Number(s.place) === i; }) };
   }
 
@@ -100,7 +100,7 @@
   function describe(s) {
     if (s.type === "each") return (s.amount < 0.995 ? Number((s.amount * 100).toFixed(1)) + " cents" : short(s.amount)) + " each, payment " + s.from + " to " + s.to;
     if (s.type === "reach") return short(s.amount) + " for reaching " + s.goal + " payments";
-    return short(s.amount) + " for " + s.plus + "% above the own usual month";
+    return short(s.amount) + " for " + s.plus + " more than the own usual month";
   }
 
   /* drawing */
@@ -232,7 +232,7 @@
     var others = [
       { type: "reach", amount: most, goal: 10 },
       { type: "each", amount: most / 10, from: 11, to: 20 },
-      { type: "own", amount: most, plus: 30 }
+      { type: "own", amount: most, plus: STEP }
     ].map(function (o) { return Object.assign({}, s, o); }).filter(function (o) { return describe(o) !== describe(s); });
     var list = [{ s: s, r: r }].concat(others.map(function (o) { return { s: o, r: simulate(o) }; }));
     $("rules").replaceChildren.apply($("rules"), list.map(function (o, i) {
@@ -363,7 +363,7 @@
     return load(code).then(function () {
       if (code !== $("fits-country").value) return;
       var uses = USES.map(function (yours) { return Model.plan(data[code], { yours: yours }, { most: most }); });
-      var cell = function (p, i) { return i < FIT_GOALS.length ? [p.can[FIT_GOALS[i]], p.there[FIT_GOALS[i]]] : [p.own.can, p.own.there]; };
+      var cell = function (p, i) { var x = i < FIT_GOALS.length ? p.fixed[FIT_GOALS[i]] : p.own; return [x.can, x.there]; };
       var names = FIT_GOALS.map(function (g) { return g + " payments"; }).concat(PERSONAL);
       var pick = uses.map(function (p) { return names.reduce(function (best, _, i) { return cell(p, i)[0] > cell(p, best)[0] ? i : best; }, 0); });
       $("fits").replaceChildren.apply($("fits"), names.map(function (name, i) {
@@ -382,24 +382,22 @@
 
   function redrawFits() { drawFits().catch(function () { $("fits").textContent = "The diary data did not load."; }); }
 
-  /* one goal for each customer group, from the diaries or from a bank's own customers */
+  /* three payments more than usual, for each customer group, from the diaries or from a bank's own customers */
   function drawPlan() {
     var code = $("plan-country").value;
+    $("plan-copied").textContent = "";
     return load(code).then(function () {
       if (code !== $("plan-country").value) return;
-      var own = planInputs.length ? planInputs.map(function (i) { return limit(i.value, 0, 1e9, 0); }) : null;
-      var use = { yours: Number($("plan-use").value) }, options = { most: Number($("plan-most").value) };
-      var p = Model.plan(data[code], use, options, own), some = Boolean(p);
+      var own = planCount(), use = { yours: Number($("plan-use").value) };
+      var step = Math.round(limit($("plan-step").value, 1, 20, STEP)), options = { most: Number($("plan-most").value), step: step };
+      var p = Model.plan(data[code], use, options, own), some = Boolean(p), body = $("plan-rows");
       p = p || Model.plan(data[code], use, options);
-      var body = $("plan-rows"), few = function (g) { return !some || !g.share || g.people < 100; };
-      var cells = p.groups.map(function (g, i) {
-        return [SEGMENTS[i], own ? "" : hundred(g.share), few(g) ? "too few" : g.goal, few(g) ? "" : hundred(g.can), few(g) ? "" : hundred(g.there)];
-      });
-      var sum = function (name, goal, x) { return [name, "", goal, some ? hundred(x.can) : "", some ? hundred(x.there) : ""]; };
-      var rows = cells.map(function (c) { return row(c); }).concat([
-        row(sum("Five goals together", "", p.sorted), "total"),
-        row(sum("One goal for everybody", some ? p.one : "", { can: p.can[p.one], there: p.there[p.one] })),
-        row(sum("Personal goals", "30% more", p.own))]);
+      var line = function (name, size, x, className) { return row([name, size].concat(some && x ? [hundred(x.can), hundred(x.there), whole(100 * x.moved)] : ["", "", ""]), className); };
+      var rows = p.groups.map(function (g, i) { return line(SEGMENTS[i], own ? "" : hundred(g.share), g.people < 100 ? null : g.own); }).concat([
+        line(step + " more than usual, all groups", "", p.own, "total"),
+        line("30% more than usual", "", p.percent),
+        line("One goal per group" + (some ? ", " + p.groups.map(function (g) { return g.people < 100 || !g.share ? "none" : g.goal; }).join(", ") : ""), "", p.sorted),
+        line("One goal for everybody" + (some ? ", " + p.one : ""), "", p.fixed[p.one])]);
       if (own && body.contains(planInputs[0])) rows.forEach(function (r, i) { // somebody is typing, so the inputs stay where they are
         Array.prototype.forEach.call(r.children, function (c, j) { if (j !== 1 || i >= own.length) body.children[i].children[j].textContent = c.textContent; });
       });
@@ -408,27 +406,47 @@
         body.replaceChildren.apply(body, rows);
       }
       $("plan-says").textContent = !some ? "Type how many customers are in each group." :
-        "Five goals put " + hundred(p.sorted.can) + " of 100 customers within reach, personal goals " + hundred(p.own.can) + " and one goal for everybody " + hundred(p.can[p.one]) + ".";
+        step + " more than usual is within reach of " + hundred(p.own.can) + " of 100 customers. " + (p.own.there ? hundred(p.own.there) : "None") + " would get the bonus without changing anything.";
     });
   }
 
-  function togglePlan() {
-    var on = !planInputs.length, shares = [];
-    if (on) shares = Model.plan(data[$("plan-country").value], { yours: Number($("plan-use").value) }).groups.map(function (g) { return Math.round(100 * g.share); });
-    planInputs = shares.map(function (x, g) {
+  function planCount() { return planInputs.length ? planInputs.map(function (i) { return limit(i.value, 0, 1e9, 0); }) : null; }
+
+  function setPlanCount(values) {
+    planInputs = (values || []).map(function (x, g) {
       var i = document.createElement("input");
       i.type = "number"; i.min = 0; i.step = "any"; i.value = x; i.inputMode = "decimal";
       i.setAttribute("aria-label", "Customers with " + SEGMENTS[g] + " card payments a month");
       i.addEventListener("input", redrawPlan);
       return i;
     });
-    document.querySelectorAll(".plan .own").forEach(function (e) { e.hidden = !on; });
-    document.querySelectorAll(".plan .paper").forEach(function (e) { e.hidden = on; });
-    $("plan-toggle").textContent = on ? "Go back to the diaries" : "Put in a bank\u2019s own customers";
-    drawPlan().then(function () { if (on) planInputs[0].focus(); });
+    document.querySelectorAll(".plan .own").forEach(function (e) { e.hidden = !values; });
+    document.querySelectorAll(".plan .paper").forEach(function (e) { e.hidden = Boolean(values); });
+    $("plan-toggle").textContent = values ? "Go back to the diaries" : "Put in a bank\u2019s own customers";
+    return drawPlan();
   }
 
-  function redrawPlan() { drawPlan().catch(function () { $("plan-says").textContent = "The diary data did not load. Check your connection and reload the page."; }); }
+  function togglePlan() {
+    var on = !planInputs.length;
+    setPlanCount(on ? Model.plan(data[$("plan-country").value], { yours: Number($("plan-use").value) }).groups.map(function (g) { return Math.round(100 * g.share); }) : null)
+      .then(function () { if (on) planInputs[0].focus(); });
+  }
+
+  /* a link that opens this plan, for example #plan=DE_1_5_3 with a bank's own five numbers after it */
+  var PLAN = /^#plan=([A-Z]{2})_(1|0\.3|0\.1)_(3|5|7|10)_(\d{1,2})(?:_(\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?){4}))?$/;
+  function planLink() {
+    var own = planCount();
+    return "#plan=" + [$("plan-country").value, $("plan-use").value, $("plan-most").value, Math.round(limit($("plan-step").value, 1, 20, STEP))].concat(own ? own.join("-") : []).join("_");
+  }
+  function openPlan() {
+    var q = PLAN.exec(location.hash);
+    if (!q || !index.countries[q[1]]) return setPlanCount(null);
+    ["country", "use", "most", "step"].forEach(function (k, i) { $("plan-" + k).value = q[i + 1]; });
+    return setPlanCount(q[5] ? q[5].split("-").map(Number) : null).then(function () { $("plan").scrollIntoView(); });
+  }
+
+  function planFailed() { $("plan-says").textContent = "The diary data did not load. Check your connection and reload the page."; }
+  function redrawPlan() { drawPlan().catch(planFailed); }
 
   function linkOffers() {
     evidence.goals.forEach(function (o, i) {
@@ -480,6 +498,12 @@
     $("check-rows").replaceChildren.apply($("check-rows"), c.rows.map(function (x) { return row([x.name + (x.used ? "" : ", not comparable"), x.diary.toFixed(1), x.official.toFixed(1)]); }));
   }
 
+  function copy(hash, says) {
+    var url = location.href.split("#")[0] + hash;
+    history.replaceState(null, "", url);
+    navigator.clipboard.writeText(url).then(function () { $(says).textContent = "Link copied."; }, function () { $(says).textContent = "The link is now in the address bar."; });
+  }
+
   function get(path) { return fetch(path).then(function (x) { if (!x.ok) throw new Error(x.status); return x.json(); }); }
 
   Promise.all([get("data/index.json"), get("data/evidence.json")]).then(function (files) {
@@ -491,14 +515,17 @@
     ["fits-country", "plan-country"].forEach(function (id) { $(id).value = "DE"; });
     ["fits-country", "fits-most"].forEach(function (id) { $(id).addEventListener("change", redrawFits); });
     ["plan-country", "plan-use", "plan-most"].forEach(function (id) { $(id).addEventListener("change", redrawPlan); });
+    $("plan-step").addEventListener("input", redrawPlan);
+    $("plan-step").addEventListener("change", function () { $("plan-step").value = Math.round(limit($("plan-step").value, 1, 20, STEP)); });
     $("plan-toggle").addEventListener("click", togglePlan);
+    $("plan-copy").addEventListener("click", function () { copy(planLink(), "plan-copied"); });
     fillChecks();
     drawOffers();
     redrawFits();
-    redrawPlan();
     linkOffers();
     start();
-    window.addEventListener("hashchange", start);
+    openPlan().catch(planFailed);
+    window.addEventListener("hashchange", function () { if (PLAN.test(location.hash)) openPlan().catch(planFailed); else start(); });
     $("rule").addEventListener("input", function () { changed(); });
     $("rule").addEventListener("change", function () { write(read()); changed(); });
     $("rule").addEventListener("submit", function (e) { e.preventDefault(); });
@@ -510,11 +537,7 @@
       if (counting) $("count-0").focus();
     });
     countInputs().forEach(function (i) { i.addEventListener("input", function () { changed(true); }); });
-    $("copy").addEventListener("click", function () {
-      var url = location.href.split("#")[0] + "#" + link(state);
-      history.replaceState(null, "", url);
-      navigator.clipboard.writeText(url).then(function () { $("copied").textContent = "Link copied."; }, function () { $("copied").textContent = "The link is now in the address bar."; });
-    });
+    $("copy").addEventListener("click", function () { copy("#" + link(state), "copied"); });
     var width = 0;
     new ResizeObserver(function () { var w = $("chart").clientWidth; if (w && w !== width) { width = w; if (state && shown) drawField(shown, state); } }).observe($("chart"));
   }).catch(failed);

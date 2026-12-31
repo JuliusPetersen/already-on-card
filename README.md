@@ -11,13 +11,13 @@ So the goal has to fit how the customer uses the card. A good goal has few custo
 | 10 payments | 4 (fewer than 1) | 31 (8) | 19 (62) |
 | 15 payments | fewer than 1 (0) | 7 (1) | 17 (42) |
 | 20 payments | 0 (0) | 1 (fewer than 1) | 12 (26) |
-| 30% above the own usual month | 91 (7) | **65** (20) | **30** (22) |
+| 3 more than the own usual month | 89 (3) | **67** (11) | **34** (23) |
 
-Bold is the goal that the most customers could still reach. On a main card no goal reaches most customers, because a low one pays for habits and a high one is out of reach. In all 19 countries the personal goal is within reach of more main card customers than any single goal from 1 to 40. If people differ only half as much as in the diaries, this holds in 11 countries. Germany is one of them, but only just with 27 against 26. In the other eight one goal of 21 to 31 payments has at least as many customers within reach, but 43 or more of 100 are already there. Within reach does not mean that people will do it.
+Bold is the goal that the most customers could still reach. A single goal misses most main card customers, because a low one pays for habits and a high one is out of reach. My advice for second and main cards is three payments more than each customer's own usual month. In all 19 countries that beats every single goal from 1 to 40 on both cards. It also reaches more customers than a goal 30% above the usual month, which asks nine extra payments of somebody with 30. If people differ only half as much as in the diaries, one single goal reaches more customers than three more than usual in 6 of 19 countries on second cards, Germany among them, and in one on main cards. Within reach does not mean that people will do it.
 
 In Germany the middle column matters, because 90 of 100 people with a current account have a girocard and 25 have a Visa Debit card.
 
-A personal goal needs a number for every customer. Five goals are easier to run. The bank sorts its customers by their average of the last three months and gives each group its own goal. On a German main card that puts 34 of 100 customers within reach, personal goals 30 and one goal for everybody 19. The price is that 42 are already there and not 22. In all 19 countries five goals reach at least as many main card and second card customers as personal goals do. The page makes this plan from the diaries or from a bank's own customers.
+The page turns this into a plan for one bank. It sorts customers by their average of the last three months, from the diaries or from the bank's own five numbers, and shows for each group how many could reach the goal, how many are already there and how many new payments that would be. If a bank cannot set a goal for every customer, one goal per group reaches about as many. On a German main card it would pay 42 of 100 customers for a habit, and three more than usual 23.
 
 You can also test any other card bonus. The page uses public payment diaries from 18 countries and an estimate for Germany, so a consultant or card manager can use it before a bank shares data. A card network sees the payments on its own cards. The diaries also show the cash payments in shops that take cards. Once the bank has counted its customers, its own five numbers replace the diaries.
 
@@ -35,7 +35,7 @@ You load one of the 19 offers or write the bonus as a sentence, for example 10 c
 
 For a rule that runs in Austria as of December 2026 the answer is 58 of 100 customers, if they use only this bank's card. The size of the survey alone allows 53 to 62. Other assumptions on the page move it from 44 to 91, so read it as a first estimate.
 
-Before anyone changes a habit, that rule costs the bank about €0.76 per customer a month. A goal 30% above each customer's own usual month, with the same maximum reward, costs about €0.21. The gap stays large under every assumption on the page. Whether the personal goal also moves as many payments is open.
+Before anyone changes a habit, that rule costs the bank about €0.76 per customer a month. A goal of three payments more than each customer's own usual month, with the same maximum reward, costs about €0.23. The gap stays large under every assumption on the page. Whether the personal goal also moves as many payments is open.
 
 ## How it works
 
@@ -55,13 +55,13 @@ The first model let customers move payments that earned them nothing, which made
 
 ## Decisions
 
-- **The goal follows the use of the card.** Every offer is shown for a main card and for a card that gets only 30 of 100 card payments. The tables that match goals and cards need no guess about how many people react. That five more payments are within reach is my assumption. With three, seven or ten the personal goal still wins on a main card, if people differ as much as in the diaries. The tool uses the same limit of five.
+- **The goal follows the use of the card.** Every offer is shown for a main card and for a card that gets only 30 of 100 card payments. The tables that match goals and cards need no guess about how many people react. That five more payments are within reach is my assumption. The tool uses the same limit. If people would make only three more, a goal of two more than usual brings the most new payments in most countries. With seven it is five more.
 - **Real offers get no cost figures.** They have conditions the model does not know, such as a salary on the account or a new contract. For them the page only says how many people already make that many card payments.
 - **Everybody uses the card to the same degree.** In a real portfolio some use it for everything and others never. If 30 of 100 German customers used it for everything and the others never, 19 would already make ten payments a month and not 8. So the plan sorts customers first and takes a bank's own numbers.
 - **One day is not a month.** Everything that makes two payments on the same day alike counts as a lasting habit. That makes customers look as different as the diaries allow. The page also shows the result if only half of that is habit, and the opposite case, in which all customers behave alike.
 - **The reaction is a slider, not a forecast.** The default is 20 of 100 customers among those who can still earn more. For the Austrian rule that means 2.4% more card payments. Next to it stand two field results. The trial in Mexico used goals above the own usual level, but only for customers who used their debit card little. The pilot in the US asked for ten payments a month.
 - **Rules are compared at the same maximum payout per customer**, and first by what they cost before anyone reacts, because that part needs no guess. A goal that is harder to reach always looks better there, so the table also shows the new payments each rule brings under the same assumed reaction.
-- **The table under a rule does not pick a winner.** For the Austrian rule, starting at payment 11 costs least per new payment (€1.13). But it gives nothing to people with fewer than six payments a month, because 11 is out of their reach. The personal goal costs least before anyone changes. It also brings fewer new payments than the rule today if the same share of those who can still earn more reacts, 21 instead of 35 per 100 customers. Only a test can settle this.
+- **The table under a rule does not pick a winner.** For the Austrian rule, starting at payment 11 costs least per new payment (€1.13). But it gives nothing to people with fewer than six payments a month, because 11 is out of their reach. The personal goal costs least before anyone changes. It also brings fewer new payments than the rule today if the same share of those who can still earn more reacts, 25 instead of 35 per 100 customers. Only a test can settle this.
 - **A personal goal rises by itself.** A customer who keeps the new habit faces a higher goal three months later. The page shows a single month. In a test I would write down the usual month once, before the start.
 - **One person's months differ by about 30%.** The diaries cannot show this, so it is an assumption. It only matters for the personal goal, and it makes that goal look worse, not better.
 - **Weak data gets a warning.** The page says so when fewer than 100 diary payments stand behind a choice, or when a country's diaries are far from its official card count.

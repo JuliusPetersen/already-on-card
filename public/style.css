@@ -169,6 +169,7 @@ summary { cursor: pointer; font-weight: 500; padding: 10px 0; }
   .fits { table-layout: fixed; font-size: .93rem; }
   .fits th:nth-child(n+2), .fits td { padding-right: 7px; }
   .fits thead small { font-size: .8rem; }
+  .plan .fits thead th { font-size: .82rem; }
   .offers button { min-height: 44px; }
   .offers table { font-size: .93rem; }
   .offers thead th:nth-child(1) { width: 3.6em; }

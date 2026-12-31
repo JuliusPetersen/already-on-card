@@ -7,7 +7,6 @@ var Model = (function () {
   "use strict";
   var DAYS = 30;
   var INTERCHANGE = 0.002; // EU cap for consumer debit cards
-  var GOAL_FLOOR = 4; // smallest monthly goal for the own-month rule, as in the Mexican trial
   var WITHIN_REACH = 5; // assumption: nobody moves more than 5 payments in a month for a bonus
   var SWING = 0.3; // assumption: one person's months differ by about 30%, beyond pure chance
   var GROUPS = [[0, 0], [1, 2], [3, 10], [11, 20], [21, Infinity]]; // customers by payments a month, as in Visa's debit paper
@@ -105,7 +104,7 @@ var Model = (function () {
     return mine + move >= rule.from ? move : 0;
   }
 
-  /* rule: {type: "each"|"reach"|"own", amount, from, to, goal, plus, minSize, places}
+  /* rule: {type: "each"|"reach"|"own", amount, from, to, goal, plus: payments above the own usual month, minSize, places}
      guess: {react: share of customers who do what the bonus asks, among those who can still earn more,
              yours: share of card payments made with your card}
      options: {n, seed, swing, alike: everybody has the same habits, less: share of cash payments that became card payments,
@@ -131,7 +130,7 @@ var Model = (function () {
         // this month is as drawn, so the usual month is this one without its swing; average of three months
         var usual = month / (swing ? Math.max(0.2, gamma(1 / (swing * swing), swings) * swing * swing) : 1);
         usual = poisson(3 * usual * who.habit[i] * guess.yours, uUsual) / 3;
-        goal = Math.max(GOAL_FLOOR, Math.ceil(usual * (1 + rule.plus) - 1e-9));
+        goal = Math.ceil(usual + rule.plus - 1e-9);
       }
       var done = mine >= (rule.type === "each" ? rule.to : goal);
       var moved = uReact < guess.react ? needed(rule, mine, other, goal, options.most || WITHIN_REACH) : 0;
@@ -179,45 +178,48 @@ var Model = (function () {
     return summary(bins, r.n, r.volume);
   }
 
-  /* Which goal has the most customers within reach, for each of GROUPS and for everybody. Customers are sorted by their
-     average of the last three months, the number a personal goal starts from. One pass over the same customers as run().
-     guess: {yours}, options: {n, seed, lasting, most, goals: fixed goals per group instead of the best ones}, count: a bank's own customers per group */
+  /* A plan for a bank that sorts its customers into GROUPS by their average of the last three months, the number a
+     personal goal starts from. One pass over the same customers as run(). It counts who is already there, who could still
+     get there, and how many payments that would take, for four ways to set a goal: `step` payments above the own usual
+     month, 30% above it, one goal per group and one goal for everybody. The last two are the goals with the most
+     customers within reach. guess: {yours}, options: {n, seed, lasting, most, step, goals: fixed goals per group},
+     count: a bank's own customers per group */
   function plan(data, guess, options, count) {
     options = options || {};
-    var n = options.n || 20000, seed = options.seed || 7, most = options.most || WITHIN_REACH, top = 40;
+    var n = options.n || 20000, seed = options.seed || 7, most = options.most || WITHIN_REACH, step = options.step || 3, top = 40;
     var v = volume(data, { places: data.card.map(function () { return true; }), minSize: 0 }), all = v.card + v.cash;
     var who = customers(data, v.card / all, n, seed, false, options.lasting || 1);
-    var rnd = random(seed + 1), swings = random(seed + 2), groups = GROUPS.map(function () {
-      return { people: 0, sum: 0, there: new Float64Array(top + 2), can: new Float64Array(top + 2), own: { there: 0, can: 0 } };
-    });
+    var rnd = random(seed + 1), swings = random(seed + 2), k;
+    var tally = function () { return { there: 0, can: 0, moved: 0 }; }, list = function () { var x = []; for (var i = 0; i <= top; i++) x.push(tally()); return x; };
+    var add = function (to, x, w) { to.there += w * x.there; to.can += w * x.can; to.moved += w * x.moved; return to; };
+    var groups = GROUPS.map(function () { return { people: 0, sum: 0, own: tally(), percent: tally(), fixed: list() }; });
     for (var i = 0; i < n; i++) {
       var month = DAYS * all * who.pace[i];
       var onCard = poisson(month * who.habit[i], rnd()), other = poisson(month * (1 - who.habit[i]), rnd());
       var uMine = rnd(), uUsual = rnd(); rnd();
-      var mine = binomial(onCard, guess.yours, uMine), reach = Math.min(other + onCard - mine, most);
+      var mine = binomial(onCard, guess.yours, uMine), reach = mine + Math.min(other + onCard - mine, most);
       var usual = month / Math.max(0.2, gamma(1 / (SWING * SWING), swings) * SWING * SWING);
       usual = poisson(3 * usual * who.habit[i] * guess.yours, uUsual) / 3;
-      var goal = Math.max(GOAL_FLOOR, Math.ceil(usual * 1.3 - 1e-9));
       var g = groups[groupOf(Math.round(usual))];
+      var see = function (to, goal) { if (mine >= goal) to.there++; else if (goal <= reach) { to.can++; to.moved += goal - mine; } };
       g.people++; g.sum += mine;
-      for (var k = 1; k <= Math.min(mine, top); k++) g.there[k]++;
-      for (k = mine + 1; k <= Math.min(mine + reach, top); k++) g.can[k]++;
-      if (mine >= goal) g.own.there++; else if (goal <= mine + reach) g.own.can++;
+      see(g.own, Math.ceil(usual + step - 1e-9));
+      see(g.percent, Math.max(4, Math.ceil(usual * 1.3 - 1e-9))); // at least four, as in the Mexican trial
+      for (k = 1; k <= Math.min(reach, top); k++) see(g.fixed[k], k);
     }
     var known = count ? count.reduce(function (t, c, g) { return t + (groups[g].people ? c : 0); }, 0) : n;
     if (!(known > 0)) return null;
-    var total = { there: new Float64Array(top + 2), can: new Float64Array(top + 2), own: { there: 0, can: 0 }, average: 0 };
-    var out = groups.map(function (g, j) {
-      var w = !g.people ? 0 : count ? count[j] / known / g.people : 1 / n, best = 1;
-      for (var k = 1; k <= top; k++) { total.there[k] += w * g.there[k]; total.can[k] += w * g.can[k]; if (g.can[k] > g.can[best]) best = k; }
-      if (options.goals) best = options.goals[j];
-      total.own.there += w * g.own.there; total.own.can += w * g.own.can; total.average += w * g.sum;
-      return { people: g.people, share: w * g.people, goal: best, there: w * g.there[best], can: w * g.can[best], own: { there: w * g.own.there, can: w * g.own.can } };
+    var out = { own: tally(), percent: tally(), sorted: tally(), fixed: list(), average: 0, one: 1 };
+    var best = function (x) { return x.reduce(function (b, y, k) { return k && y.can > x[b].can ? k : b; }, 1); };
+    out.groups = groups.map(function (g, j) {
+      var w = !g.people ? 0 : count ? count[j] / known / g.people : 1 / n, goal = options.goals ? options.goals[j] : best(g.fixed);
+      add(out.own, g.own, w); add(out.percent, g.percent, w); add(out.sorted, g.fixed[goal], w);
+      g.fixed.forEach(function (x, k) { add(out.fixed[k], x, w); });
+      out.average += w * g.sum;
+      return { people: g.people, share: w * g.people, goal: goal, own: add(tally(), g.own, w), fixed: add(tally(), g.fixed[goal], w) };
     });
-    var one = 1;
-    for (var k = 1; k <= top; k++) if (total.can[k] > total.can[one]) one = k;
-    return { groups: out, one: one, there: total.there, can: total.can, own: total.own, average: total.average,
-      sorted: { there: out.reduce(function (t, g) { return t + g.there; }, 0), can: out.reduce(function (t, g) { return t + g.can; }, 0) } };
+    out.one = best(out.fixed);
+    return out;
   }
 
   /* 90% range from the redrawn copies of the diaries. It holds survey chance only, not the assumptions. */
