@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Already on card: most people pay by card more often than banks ask</title>
+<title>Already on card: most people pay by card more often than these banks ask</title>
 <meta name="description" content="19 real bank offers, and how many cardholders already pay by card that often. Test your own card bonus on public payment diaries from 18 euro area countries, with an estimate for Germany.">
 <meta name="robots" content="noindex">
 <meta property="og:title" content="Already on card">
-<meta property="og:description" content="Most people already pay by card more often than banks ask. Test a card bonus before a bank shares any data.">
+<meta property="og:description" content="Most people already pay by card more often than these banks ask. See which goal fits which card, or test your own bonus.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://already-on-card.bot-pulse.workers.dev/">
 <meta property="og:image" content="https://already-on-card.bot-pulse.workers.dev/og.png">
@@ -27,12 +27,12 @@
 <main>
 <section class="answer">
   <h1>Most people already pay by card more often than these banks ask.</h1>
-  <p class="lead">I looked up 19 bank offers in eight euro countries that ask for a number of card payments. In the middle of the list, 98 of 100 cardholders already pay by card that often. They only have to use this card instead of another one. If the card gets only 30 of 100 card payments, the middle value is 78. You can load each offer into the tool below, or write your own bonus and test it before a bank shares any data. Germany is in the tool as an estimate.</p>
+  <p class="lead">I looked up 19 bank offers in eight euro countries that ask for a number of card payments. Ten of them ask for three a month or fewer. In the middle of the list, 98 of 100 cardholders already pay by card that often. If the card gets only 30 of 100 card payments, the middle value is 78. You can load each offer into the tool below, or write your own bonus and test it. The numbers come from public payment diaries. A card network sees the payments on its own cards, and the diaries also show the cash payments in shops that take cards.</p>
 </section>
 
 <section class="offers" aria-labelledby="offers-title">
   <h2 id="offers-title">What 17 banks ask for</h2>
-  <p class="wide">How many of 100 cardholders meet the goal without changing anything, by how they use the card. Goals over several months are divided down to one month.</p>
+  <p class="wide">How many of 100 cardholders already make that many card payments. New clients still have to move them to this card. Goals over several months are divided down to one month.</p>
   <ul class="legend">
     <li><svg viewBox="0 0 14 14" aria-hidden="true"><circle class="full" cx="7" cy="7" r="5.5"/></svg> Main card, all their card payments</li>
     <li><svg viewBox="0 0 14 14" aria-hidden="true"><circle class="room" cx="7" cy="7" r="4.7"/></svg> Second card, 30 of 100 card payments</li>
@@ -42,19 +42,26 @@
       <th scope="col">Main card</th><th scope="col">Second card</th></tr></thead>
     <tbody id="offers"></tbody>
   </table>
-  <p class="wide">Ten of the 19 are for new clients or pay only once, six drop a fee, and three pay interest or a small yearly bonus. So most were probably not written to make regular users pay more often. A low goal can win a client or wake up a card nobody uses. It gives no reason to people who are already past it. If a payment only moves from another bank’s card, a card network that runs both gains little. Payments that used to be cash are the ones that count for it.</p>
+  <p class="wide">Ten of the 19 are for new clients or pay only once, six drop a fee, and three pay interest or a small yearly bonus. So most were probably not written to make regular users pay more often. A low goal can win a client or wake up a card nobody uses. It gives no reason to people who are already past it. If a payment only moves from another bank’s card, a card network that runs both gains little. Payments that used to be cash count for it, and so do payments from a card of another network, such as the girocard.</p>
   <p class="wide">Three more banks pay a few cents for every payment from the first one on, <a href="https://www.raiffeisen.at/noew/rlb/de/privatkunden/aktionen/joe-kooperation.html">Raiffeisen in Austria</a>, <a href="https://www.ptsb.ie/everyday-banking/current-accounts/current-account">PTSB in Ireland</a> and <a href="https://www.keytradebank.be/nl/voorwaarden-5-cent-per-verrichting">Keytrade Bank in Belgium</a>.</p>
-  <p class="wide">In Germany I found only one offer that counts payments. <a href="https://www.comdirect.de/cms/docs/cori7105.pdf">comdirect</a> drops a monthly fee of €4.90 for three payments by Apple Pay or Google Pay with its Visa card, and €700 coming in does the same. It is not in the table because I have no numbers on how phone payments spread over people in Germany. If a German bank asked for five card payments of any kind, my estimate for Germany is that 84 of 100 cardholders make them already.</p>
+  <p class="wide">In Germany I found only one offer that counts payments. <a href="https://www.comdirect.de/cms/docs/cori7105.pdf">comdirect</a> drops a monthly fee of €4.90 for three payments by Apple Pay or Google Pay with its Visa card, and €700 coming in does the same. It is not in the table because I have no numbers on how phone payments spread over people in Germany.</p>
 </section>
 
 <section class="advice" aria-labelledby="advice-title">
   <h2 id="advice-title">What I would tell a bank</h2>
-  <p class="wide">Decide first which customers the bonus is for, because one goal cannot fit both groups.</p>
+  <p class="wide">One goal cannot fit every card. So decide first how the card is used today. The table shows how many customers are already there, before anyone changes. The frame marks the lowest goal that fewer than 30 of 100 already meet. The limit of 30 is my choice. The pattern is the same in all 19 countries, a low goal for quiet cards, ten to fifteen for second cards and a personal goal for main cards.</p>
+  <p class="where"><label for="fits-country">Of 100 cardholders in</label> <select id="fits-country"></select></p>
+  <table class="fits">
+    <thead><tr><th scope="col">Goal a month</th><th scope="col">Quiet card <small>10 of 100 card payments, <span id="fits-0"></span></small></th><th scope="col">Second card <small>30 of 100 card payments, <span id="fits-1"></span></small></th><th scope="col">Main card <small>all card payments, <span id="fits-2"></span></small></th></tr></thead>
+    <tbody id="fits"></tbody>
+  </table>
   <ul class="wide">
-    <li><strong>Cards that are hardly used.</strong> A goal of three to five payments is fine. Offer it only to customers whose card was quiet before, and only for a few months.</li>
-    <li><strong>Cards in daily use.</strong> Do not pay from the first payment and do not set one goal for all. Test a goal above each customer’s own usual month. I call it a test because the evidence is missing. A large trial in Mexico used such goals, but only for customers who used their debit card little. Even there the larger cash reward mostly moved those who used it more.</li>
-    <li><strong>Both.</strong> Ask for a smallest amount per payment, so that nobody reaches the goal with top-ups of one euro. In a French deal forum people have been <a href="https://www.dealabs.com/discussions/petits-paiements-recurrents-pour-carte-bancaire-gratuite-boursobank-fortuneo-2866460">sharing such small payments</a> since 2024. Keep a group without a bonus, or you cannot tell the bonus from growth that comes anyway.</li>
+    <li><strong>Quiet card.</strong> A low goal is right. Offer it only to customers whose card was quiet before, and only for a few months.</li>
+    <li><strong>Second card.</strong> One goal for all still works if it is high enough. Goals of three to five are met by many without any change.</li>
+    <li><strong>Main card.</strong> A goal of ten mostly pays for habits, and even fifteen still pays many customers for nothing new. I would test a goal above each customer’s own usual month. I call it a test because the evidence is missing. A large trial in Mexico used such goals, but only for customers who used their debit card little. Even there the larger cash reward mostly moved those who used it more.</li>
+    <li><strong>Every card.</strong> Ask for a smallest amount per payment, so that nobody reaches the goal with top-ups of one euro. In a French deal forum people have been <a href="https://www.dealabs.com/discussions/petits-paiements-recurrents-pour-carte-bancaire-gratuite-boursobank-fortuneo-2866460">sharing such small payments</a> since 2024. Keep a group without a bonus, or you cannot tell the bonus from growth that comes anyway.</li>
   </ul>
+  <p class="wide">In Germany the middle column matters. The Bundesbank found that 90 of 100 people with a current account have a girocard and 25 a Visa Debit card. So most people with a Visa Debit card have a girocard too. My estimate counts every card, and a bank has to pick the column for its own. On average the German columns are occasional, light and frequent users in the groups of a Visa consulting paper on debit cards.</p>
 </section>
 
 <section class="coupon" id="bonus" aria-labelledby="bonus-title">
@@ -158,7 +165,7 @@
     <tbody id="rules"></tbody>
   </table></div>
   <p id="compare-says"></p>
-  <p class="wide">For the Austrian example the table does not pick a winner. Starting at payment 11 looks cheapest. But someone with two payments a month would have to make nine more to earn the first 10 cents, and the model assumes that as many people do this as under an easier rule. A personal goal asks the same person for two more payments. It costs less before anyone changes, and it also brings fewer new payments if equally many customers react, 42 instead of 48 per 100 customers. I would test it against the flat bonus and let a control group decide.</p>
+  <p class="wide" id="austria-says">For the Austrian example the table does not pick a winner. Starting at payment 11 looks cheapest. But someone with two payments a month would have to make nine more to earn the first 10 cents, and the model lets the same share of people do this as under an easier rule. A personal goal asks the same person for two more payments. It costs less before anyone changes. It also brings fewer new payments if the same share of those who can still earn more reacts, 42 instead of 48 per 100 customers. I would test it against the flat bonus and let a control group decide.</p>
   <p><button type="button" id="copy">Copy a link to this bonus</button> <span id="copied" role="status"></span></p>
 </section>
 

@@ -199,10 +199,11 @@ class Page(unittest.TestCase):
         middle = {k: round(100 * sorted(o[k] for o in goals)[len(goals) // 2]) for k in ("main", "second")}
         banks, countries = {names.get(o["bank"], o["bank"]) for o in goals}, {o["country"] for o in goals}
         self.assertEqual((len(goals), len(banks), len(countries)), (19, 17, 8))
-        for text in ("19 bank offers in eight euro countries", "What 17 banks ask for", f"{middle['main']} of 100 cardholders already pay by card that often", f"the middle value is {middle['second']}."):
+        for text in ("19 bank offers in eight euro countries", "What 17 banks ask for", f"{middle['main']} of 100 cardholders already pay by card that often", f"the middle value is {middle['second']}.", "Ten of them ask for three a month or fewer"):
             self.assertIn(text, self.html)
         self.assertEqual([o["goal"] for o in goals], sorted((o["goal"] for o in goals), reverse=True))  # the table groups neighbours
         self.assertTrue(all(o["main"] > 0.5 for o in goals))
+        self.assertEqual(sum(o["goal"] <= 3 for o in goals), 10)
         for o in goals:
             self.assertRegex(o["url"], r"^https?://")
 
@@ -222,7 +223,7 @@ class Page(unittest.TestCase):
                 + (PUBLIC / "app.js").read_text() + """
 var show = typeof console !== 'undefined' && console.log && typeof print === 'undefined' ? console.log : print, out = [];
 function wait(n) { return n ? Promise.resolve().then(function () { return wait(n - 1); }) : Promise.resolve(); }
-function take(name) { settle(); out.push({ name: name, headline: seen("headline"), rules: seen("rules"), says: seen("compare-says"), assumed: seen("assumptions"), range: seen("range"), note: seen("preset-note"), offers: seen("offers"), warn: seen("warn") }); }
+function take(name) { settle(); out.push({ name: name, headline: seen("headline"), rules: seen("rules"), says: seen("compare-says"), assumed: seen("assumptions"), range: seen("range"), note: seen("preset-note"), offers: seen("offers"), warn: seen("warn"), fits: seen("fits"), picks: document.getElementById("fits").children.map(function (r) { return r.children.map(function (c) { return c.className; }); }), austriaHidden: document.getElementById("austria-says").hidden }); }
 wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(50); })
   .then(function () { take("croatia"); buttons[2].onclick(); return wait(50); })
   .then(function () { take("personal"); location.hash = "#country=HR&type=reach&amount=5&goal=8&size=0&place=5"; listeners.hashchange(); return wait(50); })
@@ -234,8 +235,11 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
         views = {v["name"]: v for v in run_script(code)}
         offer, count, german = views.pop("offer"), views.pop("count"), views.pop("germany")
         already = german["headline"].split()[0]
+        self.assertEqual([[r[0], r[3]] for r in german["fits"]][1], ["5 payments", already])  # the table uses the same model
+        self.assertEqual([p.index("pick") for p in zip(*german["picks"]) if "pick" in p], [0, 2, 4])
+        self.assertFalse(views["austria"]["austriaHidden"])
+        self.assertTrue(german["austriaHidden"] and views["personal"]["austriaHidden"])
         self.assertEqual(german["headline"], f"{already} of 100 customers in Germany would earn this bonus without changing anything.")
-        self.assertIn(f"my estimate for Germany is that {already} of 100 cardholders make them already", self.html)
         self.assertIn("is an estimate", german["warn"])
         self.assertIn("one of the other 17 countries", german["range"])
         self.assertEqual(offer["headline"], "85 of 100 customers in Spain would earn this bonus without changing anything.")
@@ -273,6 +277,26 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
         self.assertTrue(0.92 < card / rough < 1)
         self.assertTrue(0.7 < INDEX["germany"]["diary"] / INDEX["germany"]["official"] < 1)
 
+    def test_which_goal_fits_which_card(self):
+        """The text says the pattern is the same in all countries. A second simulation gives the same German numbers."""
+        fits = json.loads((PUBLIC / "data" / "evidence.json").read_text())["fits"]
+        self.assertEqual(len(fits["countries"]), 19)
+        self.assertIn("The pattern is the same in all 19 countries", self.html)
+        rows = fits["goals"] + ["own"]
+        for code, c in fits["countries"].items():
+            quiet, second, main = (rows[next(i for i, x in enumerate(c["there"]) if x[use] < 0.3)] for use in range(3))
+            self.assertIn(quiet, (3, 5), code)
+            self.assertIn(second, (10, 15), code)
+            self.assertEqual(main, "own", code)
+            self.assertGreater(c["there"][2][2], 0.5, code)  # a goal of ten mostly pays for habits on a main card
+            self.assertGreater(c["there"][3][2], 0.4, code)
+        german = fits["countries"]["DE"]
+        for use, average in zip((0.1, 0.3, 1), german["average"]):
+            for i, g in enumerate(rows):
+                b = second_opinion(country("DE"), rule(type="own" if g == "own" else "reach", goal=0 if g == "own" else g, minSize=0), 0, use)
+                self.assertAlmostEqual(german["there"][i][("0.1", "0.3", "1").index(str(use))], b["full"], delta=0.01, msg=(g, use))
+        self.assertTrue(1 <= german["average"][0] <= 2 and 3 <= german["average"][1] <= 10 and 11 <= german["average"][2] <= 20)  # Visa's groups
+
     def test_austrian_example_in_the_text(self):
         flat, own = js("[a, b].map(function (r) { return Model.run(d, r, {react: 0.2, yours: 1}); })", d=country("AT"), a=rule(), b=rule(type="own", amount=1))
         self.assertIn(f"{round(100 * own['extra'])} instead of {round(100 * flat['extra'])} per 100 customers", self.html)
@@ -288,6 +312,9 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
         readme = (ROOT / "README.md").read_text()
         for text in ("58 of 100", "€0.76", "€0.21"):
             self.assertIn(text, readme)
+        table = [[c.strip(" *") for c in line.strip("|").split("|")] for line in readme.splitlines() if line.startswith("| ")][1:]
+        german = json.loads((PUBLIC / "data" / "evidence.json").read_text())["fits"]["countries"]["DE"]["there"]
+        self.assertEqual([r[1:] for r in table], [["fewer than 1" if 0 < x < 0.005 else str(round(100 * x)) for x in r] for r in german])
 
     def test_fixed_numbers_match_the_data(self):
         first = json.loads((ROOT / "data" / "first_idea.json").read_text())

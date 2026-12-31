@@ -237,6 +237,7 @@
     $("rules").replaceChildren.apply($("rules"), list.map(function (o, i) {
       return row([describe(o.s), hundred(o.r.full), euro(o.r.habits), whole(100 * o.r.extra), o.r.extra > 0 ? euro(o.r.costPerExtra) : "no new payments"], i ? "" : "current");
     }));
+    $("austria-says").hidden = $("preset-note").textContent !== EXAMPLES.austria.note || s.react !== 20 || s.yours !== 100 || !!s.count; // its numbers hold only there
     var own = list.filter(function (o) { return o.s.type === "own"; }).pop(), cost = function (x) { return x.habits; }, says = "";
     if (s.type !== "own") {
       var here = span(assumed, cost), there = span([["", own.r]].concat(variants(own.s)), cost);
@@ -245,7 +246,7 @@
     }
     $("compare-says").textContent = "All numbers are for one month, and every rule pays a customer " + short(most) + " at most. The first two columns need no guess about reactions. They always look better for a goal that is harder to reach, so read them together with the new payments. "
       + says
-      + "The last two columns assume that the same share of customers changes under every rule, and only a test can show whether they do.";
+      + "The last two columns assume that the same share of those who can still earn more changes under every rule, and only a test can show whether they do.";
   }
 
   function simulate(s, options) {
@@ -350,6 +351,18 @@
     }));
   }
 
+  /* which goal fits which card: the frame marks the lowest goal that fewer than 30 of 100 already meet */
+  function drawFits() {
+    var fits = evidence.fits, c = fits.countries[$("fits-country").value], names = fits.goals.map(function (g) { return g + " payments"; }).concat("30% above the own usual month");
+    var pick = c.average.map(function (_, use) { return c.there.findIndex(function (x) { return x[use] < 0.3; }); });
+    $("fits").replaceChildren.apply($("fits"), names.map(function (name, i) {
+      var tr = row([name].concat(c.there[i].map(hundred)));
+      pick.forEach(function (p, use) { if (p === i) tr.children[use + 1].className = "pick"; });
+      return tr;
+    }));
+    c.average.forEach(function (x, use) { $("fits-" + use).textContent = "about " + whole(x) + " a month"; });
+  }
+
   function linkOffers() {
     evidence.goals.forEach(function (o, i) {
       var a = document.createElement("a");
@@ -403,9 +416,14 @@
   Promise.all([get("data/index.json"), get("data/evidence.json")]).then(function (files) {
     var j = index = files[0];
     evidence = files[1];
-    Object.keys(j.countries).forEach(function (code) { $("country").add(new Option(j.countries[code].name + (j.countries[code].estimate ? " (estimate)" : ""), code)); });
+    Object.keys(j.countries).forEach(function (code) {
+      ["country", "fits-country"].forEach(function (id) { $(id).add(new Option(j.countries[code].name + (j.countries[code].estimate ? " (estimate)" : ""), code)); });
+    });
+    $("fits-country").value = "DE";
+    $("fits-country").addEventListener("change", drawFits);
     fillChecks();
     drawOffers();
+    drawFits();
     linkOffers();
     start();
     window.addEventListener("hashchange", start);
