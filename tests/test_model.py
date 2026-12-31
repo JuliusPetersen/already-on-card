@@ -239,7 +239,7 @@ class Page(unittest.TestCase):
         """Runs app.js on a small stand-in for the page and compares what it writes with the model."""
         files = {f"data/{n}.json": (PUBLIC / "data" / f"{n}.json").read_text() for n in ("index", "evidence", "AT", "HR", "ES", "DE")}
         code = (f"var files = {json.dumps(files)};\n" + (ROOT / "tests" / "page_stub.js").read_text() + (PUBLIC / "model.js").read_text()
-                + "".join(f"document.getElementById('{k}').value = '{v}';\n" for k, v in re.findall(r'<input id="(react|yours)"[^>]* value="(\d+)"', self.html) + [("plan-use", "1"), ("plan-most", "5"), ("plan-step", "3"), ("fits-most", "5")])
+                + "".join(f"document.getElementById('{k}').value = '{v}';\n" for k, v in re.findall(r'<input id="(react|yours)"[^>]* value="(\d+)"', self.html) + [("plan-use", "1"), ("plan-most", "5"), ("plan-step", "3"), ("plan-react", "20"), ("fits-most", "5")])
                 + (PUBLIC / "app.js").read_text() + """
 var show = typeof console !== 'undefined' && console.log && typeof print === 'undefined' ? console.log : print, out = [];
 function wait(n) { return n ? Promise.resolve().then(function () { return wait(n - 1); }) : Promise.resolve(); }
@@ -263,7 +263,13 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
         self.assertEqual(plan["rows"][7][0], "One goal per group, " + ", ".join(str(g["goal"]) for g in model["groups"]))
         self.assertEqual(plan["rows"][8][0], f"One goal for everybody, {model['one']}")
         cost = [(sum(g["own"]["there"] + 0.2 * g["own"]["can"] for g in part) / (0.2 * sum(g["own"]["moved"] for g in part))) for part in (model["groups"][:3], model["groups"][3:])]
-        self.assertEqual(plan["says"], f"3 more than usual costs the bank €{cost[0]:.2f} per new payment from customers with up to ten payments a month and €{cost[1]:.2f} per new payment from customers with more than ten.")
+        self.assertEqual(plan["says"], f"A new payment costs €{cost[0]:.2f} from customers with up to ten payments a month and €{cost[1]:.2f} from customers with more than ten, if 20 of 100 within reach react to €1.")
+        self.assertIn(f"a new payment on a German main card costs €{cost[0]:.2f} up to ten payments a month and €{cost[1]:.2f} above ten.", (ROOT / "README.md").read_text())
+        run = js("Model.run(d, r, {react: 0.2, yours: 1})", d=country("DE"), r=rule(type="own", amount=1, minSize=0))
+        interchange = run["costPerExtra"] / run["months"]
+        self.assertAlmostEqual(interchange, 0.05, delta=0.005)
+        self.assertAlmostEqual(cost[0] / interchange, 20, delta=1)
+        self.assertIn(f"At €{cost[0]:.2f} the new habit has to last about 20 months", self.html)
         self.assertFalse(views["austria"]["austriaHidden"])
         self.assertTrue(german["austriaHidden"] and views["personal"]["austriaHidden"])
         self.assertEqual(german["headline"], f"{already} of 100 customers in Germany would earn this bonus without changing anything.")
@@ -374,9 +380,11 @@ wait(50).then(function () { take("austria"); buttons[1].onclick(); return wait(5
         for most, ahead in ((3, True), (5, False), (10, True)):
             p = js("Model.plan(d, {yours: 0.3}, {most: most})", d=country("DE"), most=most)
             self.assertEqual(p["fixed"][p["one"]]["can"] > p["own"]["can"], ahead, most)
-        two, three = (js("Model.plan(d, {yours: 1}, {step: k}).own", d=country("DE"), k=k) for k in (2, 3))
-        self.assertAlmostEqual(two["can"], three["can"], delta=0.01)
-        self.assertIn(f"{100 * two['moved']:.0f} instead of {100 * three['moved']:.0f} per 100 customers", self.html)
+        for use, text in ((1, "{} instead of {} per 100 customers on main cards"), (0.3, "{} instead of {} on second cards")):
+            two, three, four = (js("Model.plan(d, {yours: y}, {step: k}).own", d=country("DE"), k=k, y=use) for k in (2, 3, 4))
+            self.assertTrue(-0.005 < two["can"] - three["can"] < 0.03, use)
+            self.assertLess(four["moved"], three["moved"], use)
+            self.assertIn(text.format(round(100 * two["moved"]), round(100 * three["moved"])), self.html)
 
     def test_weaker_reaction_needs_larger_groups(self):
         """Half as many reactions, about four times as many customers per group."""

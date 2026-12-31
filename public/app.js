@@ -382,8 +382,9 @@
 
   function redrawFits() { drawFits().catch(function () { $("fits").textContent = "The diary data did not load."; }); }
 
-  /* cost of one new payment with a bonus of €1, if 20 of 100 customers within reach do it */
-  function price(x) { return x.moved > 0 ? euro((x.there + 0.2 * x.can) / (0.2 * x.moved)) : ""; }
+  /* cost of one new payment with a bonus of €1, if this many of 100 customers within reach do it */
+  function planReact() { return Math.round(limit($("plan-react").value, 1, 100, 20)); }
+  function price(x) { var r = planReact() / 100; return x.moved > 0 ? euro((x.there + r * x.can) / (r * x.moved)) : ""; }
 
   /* three payments more than usual, for each customer group, from the diaries or from a bank's own customers */
   function drawPlan() {
@@ -409,10 +410,10 @@
         body.replaceChildren.apply(body, rows);
       }
       $("plan-says").textContent = !some ? "Type how many customers are in each group." :
-        step + " more than usual costs the bank " + [["with up to ten payments a month", 0, 3], ["with more than ten", 3, 5]].map(function (part) {
+        "A new payment costs " + [["from customers with up to ten payments a month", 0, 3], ["from customers with more than ten", 3, 5]].map(function (part) {
           var people = 0, sum = p.groups.slice(part[1], part[2]).reduce(function (t, g) { people += g.people; ["there", "can", "moved"].forEach(function (k) { t[k] += g.own[k]; }); return t; }, { there: 0, can: 0, moved: 0 });
-          return people < 100 || !price(sum) ? "" : price(sum) + " per new payment from customers " + part[0];
-        }).filter(Boolean).join(" and ") + ".";
+          return people < 100 || !price(sum) ? "" : price(sum) + " " + part[0];
+        }).filter(Boolean).join(" and ") + ", if " + planReact() + " of 100 within reach react to €1.";
     });
   }
 
@@ -438,17 +439,17 @@
       .then(function () { if (on) planInputs[0].focus(); });
   }
 
-  /* a link that opens this plan, for example #plan=DE_1_5_3 with a bank's own five numbers after it */
-  var PLAN = /^#plan=([A-Z]{2})_(1|0\.3|0\.1)_(3|5|7|10)_(\d{1,2})(?:_(\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?){4}))?$/;
+  /* a link that opens this plan, for example #plan=DE_1_5_3_20 with a bank's own five numbers after it */
+  var PLAN = /^#plan=([A-Z]{2})_(1|0\.3|0\.1)_(3|5|7|10)_(\d{1,2})_(\d{1,3})(?:_(\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?){4}))?$/;
   function planLink() {
     var own = planCount();
-    return "#plan=" + [$("plan-country").value, $("plan-use").value, $("plan-most").value, Math.round(limit($("plan-step").value, 1, 20, STEP))].concat(own ? own.join("-") : []).join("_");
+    return "#plan=" + [$("plan-country").value, $("plan-use").value, $("plan-most").value, Math.round(limit($("plan-step").value, 1, 20, STEP)), planReact()].concat(own ? own.join("-") : []).join("_");
   }
   function openPlan() {
     var q = PLAN.exec(location.hash);
     if (!q || !index.countries[q[1]]) return setPlanCount(null);
-    ["country", "use", "most", "step"].forEach(function (k, i) { $("plan-" + k).value = q[i + 1]; });
-    return setPlanCount(q[5] ? q[5].split("-").map(Number) : null).then(function () { $("plan").scrollIntoView(); });
+    ["country", "use", "most", "step", "react"].forEach(function (k, i) { $("plan-" + k).value = q[i + 1]; });
+    return setPlanCount(q[6] ? q[6].split("-").map(Number) : null).then(function () { $("plan").scrollIntoView(); });
   }
 
   function planFailed() { $("plan-says").textContent = "The diary data did not load. Check your connection and reload the page."; }
@@ -521,7 +522,8 @@
     ["fits-country", "plan-country"].forEach(function (id) { $(id).value = "DE"; });
     ["fits-country", "fits-most"].forEach(function (id) { $(id).addEventListener("change", redrawFits); });
     ["plan-country", "plan-use", "plan-most"].forEach(function (id) { $(id).addEventListener("change", redrawPlan); });
-    $("plan-step").addEventListener("input", redrawPlan);
+    ["plan-step", "plan-react"].forEach(function (id) { $(id).addEventListener("input", redrawPlan); });
+    $("plan-react").addEventListener("change", function () { $("plan-react").value = planReact(); });
     $("plan-step").addEventListener("change", function () { $("plan-step").value = Math.round(limit($("plan-step").value, 1, 20, STEP)); });
     $("plan-toggle").addEventListener("click", togglePlan);
     $("plan-copy").addEventListener("click", function () { copy(planLink(), "plan-copied"); });
